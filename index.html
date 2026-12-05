@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shephrd — herd your coding agents from your phone</title>
+<meta name="description" content="Shephrd gives every AI coding agent running in Herdr its own chat on WhatsApp, Telegram or Discord.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,300..800,50;1,9..144,300..800,50&family=JetBrains+Mono:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="nav">
+  <a class="brand" href="#"><span class="brand-mark">|/|</span> shephrd</a>
+  <nav>
+    <a href="#how">How it works</a>
+    <a href="#agents">Agents</a>
+    <a href="#install">Install</a>
+    <a class="gh" href="https://github.com/Zezenta/Shephrd">GitHub ↗</a>
+  </nav>
+</header>
+
+<!-- Hero: a vertical plank of ASCII wood, revealed in slats, that grows to fill the screen as you scroll -->
+<section class="hero" id="hero">
+  <div class="stage">
+    <div class="copy">
+      <p class="eyebrow">v0.1 · open source · MIT</p>
+      <h1>Herd your<br>coding agents<br><em>from your phone.</em></h1>
+      <p class="lede">Shephrd gives every AI agent running in <a href="https://herdr.dev">Herdr</a> its own chat on WhatsApp, Telegram or Discord. Read what they answer, send prompts and voice notes, approve their permissions. Away from the keyboard, never out of the loop.</p>
+      <div class="cta">
+        <button class="cmd" data-copy="curl -fsSL https://raw.githubusercontent.com/Zezenta/Shephrd/master/install.sh | bash">
+          <span class="prompt">$</span> curl -fsSL …/install.sh | bash <span class="copy-hint">copy</span>
+        </button>
+        <a class="ghost" href="https://github.com/Zezenta/Shephrd">Star on GitHub</a>
+      </div>
+    </div>
+
+    <div class="plank" id="plank">
+      <canvas id="wood-hero"></canvas>
+      <div class="plank-card" id="plank-card">
+<pre><span class="dim">📁 api · backend (Claude)</span>
+<span class="rule">────────────────────────────────────────</span>
+<b>You</b>       🎙️ "add rate limiting to login
+          and run the tests"
+<b>Shephrd</b>   🎙️ groq
+<b>Claude</b>    I'll add a sliding-window limiter
+          to <code>POST /login</code>…
+<b>Shephrd</b>   🔐 <b>[Permission]</b> Bash command
+          <code>npm test -- auth</code>
+          <b>1.</b> Yes
+          <b>2.</b> Yes, and don't ask again
+          <b>3.</b> No
+<b>You</b>       1
+<b>Shephrd</b>   ✅ Answered: Yes
+<b>Claude</b>    <b>Done.</b> 5 attempts per minute
+          per IP; 42 tests pass.</pre>
+      </div>
+    </div>
+
+    <p class="scroll-hint" id="scroll-hint">scroll <span>↓</span></p>
+  </div>
+</section>
+
+<section class="how" id="how">
+  <div class="how-head">
+    <div>
+      <p class="section-tag">// how it works</p>
+      <h2>Three steps, then it just runs.</h2>
+    </div>
+<pre class="sheep" aria-hidden="true">          .-~~~~~~~-.
+     .--(  @@@@@@@@@  )-.
+   _(  @@@@@@@@@@@@@@@@@ )
+  (o  )@@@@@@@@@@@@@@@@@@ )
+   `-' (  @@@@@@@@@@@@@@ )
+        `-.__________.-'
+          ||  ||  ||  ||
+         ~~~ ~~~ ~~~ ~~~</pre>
+  </div>
+  <ol class="steps">
+    <li>
+      <span class="num">01</span>
+      <h3>Install</h3>
+      <p>One line. It downloads the latest release and walks you through setup, keeping every step already done.</p>
+    </li>
+    <li>
+      <span class="num">02</span>
+      <h3>Connect a chat</h3>
+      <p>Scan a QR with a second WhatsApp number, or add a bot to a Telegram group or a Discord server.</p>
+    </li>
+    <li>
+      <span class="num">03</span>
+      <h3>Open your agents</h3>
+      <p>Every agent you start in Herdr gets its own chat. Close the laptop lid; the conversation follows you.</p>
+    </li>
+  </ol>
+
+<pre class="diagram" id="diagram" aria-label="Your phone talks to Shephrd, which talks to the agents in Herdr"></pre>
+</section>
+
+<section class="band" aria-hidden="true">
+  <div class="band-wood reveal"><canvas class="wood"></canvas>
+    <div class="marquee" id="agents"><div class="track">
+      <span>Claude Code</span><span>Codex</span><span>OpenCode</span><span>Antigravity</span><span>Gemini</span><span>Pi</span><span>Hermes</span><span>Copilot</span><span>Cursor</span><span>Amp</span><span>Kimi</span><span>Qwen</span><span>Grok</span>
+    </div></div>
+  </div>
+</section>
+
+<section class="features">
+  <p class="section-tag">// what you get</p>
+  <h2>The terminal, in a chat.</h2>
+  <div class="grid">
+    <article><h3><span>[01]</span> Both ways</h3><p>Replies reach your phone. What you type on the computer shows up in the chat as <code>[PROMPT]</code>.</p></article>
+    <article><h3><span>[02]</span> Permissions</h3><p>Dialogs arrive numbered, with the full command, diff or plan. Answer <code>2</code>, or <code>3 use pnpm</code>.</p></article>
+    <article><h3><span>[03]</span> Voice notes</h3><p>Talk instead of typing. Seven speech providers, or a local Whisper model with no key at all.</p></article>
+    <article><h3><span>[04]</span> Screenshots</h3><p>Send an image and the agent gets it as an attachment, albums included.</p></article>
+    <article><h3><span>[05]</span> Commands</h3><p><code>/stop</code> <code>/status</code> <code>/diff</code> <code>/read</code> <code>/sh</code> <code>/keys</code> — for when you need the terminal itself.</p></article>
+    <article><h3><span>[06]</span> Private by design</h3><p>Only your account gives orders. Local Unix sockets, no telemetry, nothing sent anywhere you didn't choose.</p></article>
+  </div>
+</section>
+
+<section class="platforms">
+  <p class="section-tag">// where your agents live</p>
+  <div class="cols">
+    <div><h3>WhatsApp</h3><p class="what">a group per agent, in a community</p><p class="meta">end-to-end encrypted · stable</p></div>
+    <div><h3>Telegram</h3><p class="what">a topic per agent, in one group</p><p class="meta">official bot API · beta</p></div>
+    <div><h3>Discord</h3><p class="what">a channel per agent, in a private category</p><p class="meta">official bot API · beta</p></div>
+  </div>
+</section>
+
+<section class="install" id="install">
+  <p class="section-tag">// install</p>
+  <h2>One line. Linux, Herdr, a phone.</h2>
+  <div class="terminal">
+    <div class="bar"><i></i><i></i><i></i><span>~</span></div>
+<pre><span class="p">$</span> curl -fsSL https://raw.githubusercontent.com/Zezenta/Shephrd/master/install.sh | bash
+<span class="o">→ Downloading Shephrd v0.1.0 to ~/.local/share/shephrd/app
+→ Where should your agents' chats live?  [whatsapp / telegram / discord]</span>
+<span class="p">$</span> ./onboard.py --check
+<span class="o">  ✅ Herdr 0.9.5    ✅ Python 3.12    ✅ shephrd.service running</span></pre>
+    <button class="cmd small" data-copy="curl -fsSL https://raw.githubusercontent.com/Zezenta/Shephrd/master/install.sh | bash">copy</button>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="footer-wood reveal"><canvas class="wood"></canvas>
+    <div class="footer-copy">
+      <p class="big">shephrd</p>
+      <p>MIT · made for people who leave their agents running · <a href="https://github.com/Zezenta/Shephrd">github.com/Zezenta/Shephrd</a></p>
+    </div>
+  </div>
+</footer>
+
+<script src="wood.js"></script>
+<script src="main.js"></script>
+<script src="ascii.js"></script>
+</body>
+</html>
