@@ -36,8 +36,10 @@ const copy = document.querySelector('.copy');
 const card = document.getElementById('plank-card');
 const hint = document.getElementById('scroll-hint');
 const nav = document.querySelector('.nav');
-const heroWood = new Wood(document.getElementById('wood-hero'), { knots: 3, seed: 0.4 });
+const plankHint = document.getElementById('plank-hint');
+const heroWood = new Wood(document.getElementById('wood-hero'), { seed: 0.4 });
 heroWood.start();
+const woods = [heroWood];
 
 const SLATS = 5;
 const introStart = performance.now() + 250;
@@ -69,6 +71,9 @@ function renderHero(now) {
   card.style.opacity = c.toFixed(3);
   card.style.transform = `translate(-50%, -50%) scale(${lerp(0.94, 1, easeOutExpo(c))})`;
   hint.style.opacity = (introText * (1 - clamp(e * 5))).toFixed(3);
+  plankHint.style.left = `${box[0]}px`;
+  plankHint.style.top = `${box[3] + 14}px`;
+  plankHint.style.opacity = (clamp((t - 2.6) / 0.8) * (1 - clamp(e * 5))).toFixed(3);
   nav.classList.toggle('on-wood', e > 0.9 && p < 0.999);
   nav.classList.toggle('solid', p >= 0.999);
 
@@ -78,9 +83,21 @@ function renderHero(now) {
 }
 requestAnimationFrame(renderHero);
 
+// Once the slats are in, an invisible hand stirs the plank and leaves a knot: it is alive
+if (!reduceMotion) {
+  setTimeout(() => {
+    const W = plank.clientWidth, H = plank.clientHeight;
+    const [L, T, R, B] = heroBox(W, H).map((v, i) => v / (i % 2 ? H : W));
+    const x = (f) => L + (R - L) * f, y = (f) => T + (B - T) * f;
+    heroWood.gesture([[x(0.55), y(0.08)], [x(0.3), y(0.3)], [x(0.72), y(0.52)], [x(0.36), y(0.74)], [x(0.5), y(0.94)]], 1900);
+    setTimeout(() => heroWood.knot(x(0.58) * W, y(0.42) * H), 1300);
+  }, 1500);
+}
+
 /* ---------------- slat reveals on scroll ---------------- */
 document.querySelectorAll('.reveal').forEach((el, k) => {
-  const wood = new Wood(el.querySelector('canvas'), { knots: 2, seed: 2.1 + k * 1.7 });
+  const wood = new Wood(el.querySelector('canvas'), { seed: 2.1 + k * 1.7 });
+  woods.push(wood);
   const n = el.classList.contains('footer-wood') ? 9 : 14;
   let shownAt = null;
 
@@ -106,6 +123,14 @@ document.querySelectorAll('.reveal').forEach((el, k) => {
     }
   }, { threshold: 0.25 }).observe(el.parentElement);  // the element itself is clipped away
 });
+
+/* ---------------- scrolling stirs the wood a little ---------------- */
+let lastScroll = scrollY;
+addEventListener('scroll', () => {
+  const dy = scrollY - lastScroll;
+  lastScroll = scrollY;
+  for (const w of woods) w.nudge(dy);
+}, { passive: true });
 
 /* ---------------- copy buttons ---------------- */
 document.querySelectorAll('[data-copy]').forEach((btn) => {
