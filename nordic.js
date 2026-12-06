@@ -138,7 +138,8 @@ document.querySelectorAll('.reveal').forEach((el, k) => {
 // stitches wide; each stitch is a V of two slanted legs, every one a little different.
 const knit = document.getElementById('knit');
 const TILE = 20, STITCH_W = 10, STITCH_H = 8;
-const YARN = { M: [45, 42, 39], P: [239, 228, 207], A: [140, 68, 20] };
+// Charcoal and undyed wool, with a teak stripe: the knitting is the picture, so it keeps its colour
+const YARN = { M: [42, 42, 42], P: [236, 232, 224], A: [140, 68, 20] };
 
 function star(x, y, s = 4) {          // cells of a Selbu star centred at 0,0
   const ax = Math.abs(x), ay = Math.abs(y);
@@ -174,7 +175,7 @@ function knitTile(dpr) {
   c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
   const g = c.getContext('2d');
   g.scale(dpr, dpr);
-  g.fillStyle = 'rgb(28, 26, 24)';
+  g.fillStyle = 'rgb(22, 22, 22)';
   g.fillRect(0, 0, w, h);
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -232,7 +233,7 @@ document.querySelectorAll('[data-copy]').forEach((btn) => {
     try { await navigator.clipboard.writeText(btn.dataset.copy); } catch { return; }
     const hintEl = btn.querySelector('.copy-hint') || btn;
     const before = hintEl.textContent;
-    hintEl.textContent = 'copied';
+    hintEl.textContent = 'Copied';
     setTimeout(() => { hintEl.textContent = before; }, 1400);
   });
 });
