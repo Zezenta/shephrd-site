@@ -193,6 +193,10 @@ h3 { font: 800 15px var(--mono); margin: 0 0 10px; letter-spacing: -0.01em; }
 @media (max-width: 820px) { .sheep { display: none; } }
 
 /* ---------- the wood is touchable ---------- */
+/* The pointer reaches the wood everywhere except on links and buttons */
+.nav { pointer-events: none; }
+.nav a { pointer-events: auto; }
+.scroll-hint { pointer-events: none; }
 .plank, .band-wood, .footer-wood { cursor: crosshair; user-select: none; -webkit-user-select: none; }
 .plank-hint {
   position: absolute; z-index: 2; margin: 0; opacity: 0; pointer-events: none;

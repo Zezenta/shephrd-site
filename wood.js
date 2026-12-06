@@ -1,10 +1,10 @@
-// Wood you can stir.
+// Wood that grows under the pointer.
 //
-// A stable-fluids simulation (velocity, vorticity confinement, pressure projection) carries
-// the wood itself: every pixel remembers which point of the original board it holds, so
-// what the pointer mixes stays mixed, and the result is still wood, only bent, folded and
-// curled. A click spins a vortex that grows a knot. Slowly, the board relaxes back.
-// The grain is procedural (no image), drawn crisp in two tones.
+// The grain is a slice of a 3D pattern. Where the pointer passes, that slice moves forward in
+// the third dimension, only there: streaks merge, split and reconnect in place, keeping their
+// width, instead of being dragged or squeezed. How much it changes depends on the distance the
+// pointer covers, not on its speed. The change stays (the board keeps what you did to it).
+// Scrolling moves the whole slice a little, and back when you scroll back.
 
 /* ------------------------------------------------------------------ shaders */
 
@@ -27,7 +27,7 @@ in vec2 vUv, vL, vR, vT, vB;
 out vec4 o;
 `;
 
-// Gradient noise on an integer hash (pcg2d): no sin() artefacts at large coordinates
+// Gradient noise in 2D and 3D on integer hashes (no sin() artefacts at large coordinates)
 const NOISE = `
 uvec2 pcg2d(uvec2 v) {
   v = v * 1664525u + 1013904223u;
@@ -37,16 +37,41 @@ uvec2 pcg2d(uvec2 v) {
   v ^= v >> 16u;
   return v;
 }
-vec2 grad(vec2 i) {
+uvec3 pcg3d(uvec3 v) {
+  v = v * 1664525u + 1013904223u;
+  v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+  v ^= v >> 16u;
+  v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+  return v;
+}
+vec2 grad2(vec2 i) {
   uvec2 h = pcg2d(uvec2(ivec2(i)));
   float a = float(h.x & 65535u) * (6.2831853 / 65536.0);
   return vec2(cos(a), sin(a));
 }
+vec3 grad3(vec3 i) {
+  uvec3 h = pcg3d(uvec3(ivec3(i)));
+  return normalize(vec3(h & 1023u) / 511.5 - 1.0 + 1e-4);
+}
 float gnoise(vec2 p) {                       // about -0.7..0.7
   vec2 i = floor(p), f = p - i;
   vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-  return mix(mix(dot(grad(i), f), dot(grad(i + vec2(1, 0)), f - vec2(1, 0)), u.x),
-             mix(dot(grad(i + vec2(0, 1)), f - vec2(0, 1)), dot(grad(i + vec2(1, 1)), f - vec2(1, 1)), u.x), u.y);
+  return mix(mix(dot(grad2(i), f), dot(grad2(i + vec2(1, 0)), f - vec2(1, 0)), u.x),
+             mix(dot(grad2(i + vec2(0, 1)), f - vec2(0, 1)), dot(grad2(i + vec2(1, 1)), f - vec2(1, 1)), u.x), u.y);
+}
+float gnoise3(vec3 p) {                      // about -0.8..0.8
+  vec3 i = floor(p), f = p - i;
+  vec3 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  float n000 = dot(grad3(i), f);
+  float n100 = dot(grad3(i + vec3(1, 0, 0)), f - vec3(1, 0, 0));
+  float n010 = dot(grad3(i + vec3(0, 1, 0)), f - vec3(0, 1, 0));
+  float n110 = dot(grad3(i + vec3(1, 1, 0)), f - vec3(1, 1, 0));
+  float n001 = dot(grad3(i + vec3(0, 0, 1)), f - vec3(0, 0, 1));
+  float n101 = dot(grad3(i + vec3(1, 0, 1)), f - vec3(1, 0, 1));
+  float n011 = dot(grad3(i + vec3(0, 1, 1)), f - vec3(0, 1, 1));
+  float n111 = dot(grad3(i + vec3(1, 1, 1)), f - vec3(1, 1, 1));
+  return mix(mix(mix(n000, n100, u.x), mix(n010, n110, u.x), u.y),
+             mix(mix(n001, n101, u.x), mix(n011, n111, u.x), u.y), u.z);
 }
 float fbm(vec2 p) {
   float s = 0.0, a = 0.5;
@@ -56,134 +81,60 @@ float fbm(vec2 p) {
 `;
 
 const SHADERS = {
-  // The wood breathes: a slow, divergence-free current from a moving stream function
-  ambient: HEAD + NOISE + `
-uniform sampler2D uVelocity;
-uniform float uTime, uDt, uAmp, uAspect;
-float psi(vec2 p) { return gnoise(p) + 0.5 * gnoise(p * 2.1 + 5.0); }
-void main() {
-  vec2 p = vec2(vUv.x * uAspect, vUv.y) * 1.8 + vec2(uTime * 0.03, uTime * 0.05);
-  const float e = 0.02;
-  vec2 curl = vec2(psi(p + vec2(0, e)) - psi(p - vec2(0, e)), psi(p - vec2(e, 0)) - psi(p + vec2(e, 0))) / (2.0 * e);
-  o = vec4(texture(uVelocity, vUv).xy + curl * uAmp * uDt, 0.0, 1.0);
-}`,
-
-  // A push along the stroke (xy) and a spin (z) around the point
-  splat: HEAD + `
-uniform sampler2D uTarget;
+  // The pointer moves the slice forward under a soft brush, long along the fibres, so a fibre
+  // changes evenly along its length instead of being cut into pieces
+  paint: HEAD + `
+uniform sampler2D uField;
 uniform vec2 uPoint;
-uniform vec3 uForce;
-uniform float uAspect, uRadius;
+uniform float uAmount, uRadius, uAspect, uStretch;
 void main() {
   vec2 p = vUv - uPoint;
   p.x *= uAspect;
-  float g = exp(-dot(p, p) / uRadius);
-  vec2 spin = vec2(-p.y, p.x) * inversesqrt(uRadius) * uForce.z;
-  o = vec4(texture(uTarget, vUv).xy + g * (uForce.xy + spin), 0.0, 1.0);
+  vec2 along = normalize(vec2(-0.36, 1.0));
+  float a = dot(p, along), c = dot(p, vec2(along.y, -along.x));
+  o = vec4(texture(uField, vUv).r + uAmount * exp(-(c * c + a * a / (uStretch * uStretch)) / uRadius), 0.0, 0.0, 1.0);
 }`,
 
-  curl: HEAD + `
-uniform sampler2D uVelocity;
+  // What is shown follows what was painted over a fraction of a second: the fibres flow
+  // into their new connections instead of jumping
+  ease: HEAD + `
+uniform sampler2D uShown, uTarget;
+uniform float uAmount;
+void main() { o = vec4(mix(texture(uShown, vUv).r, texture(uTarget, vUv).r, uAmount), 0.0, 0.0, 1.0); }`,
+
+  // Brush edges soften a little, so the change has no border
+  soften: HEAD + `
+uniform sampler2D uField;
+uniform float uAmount;
 void main() {
-  float L = texture(uVelocity, vL).y, R = texture(uVelocity, vR).y;
-  float T = texture(uVelocity, vT).x, B = texture(uVelocity, vB).x;
-  o = vec4(0.5 * (R - L - T + B), 0.0, 0.0, 1.0);
+  float c = texture(uField, vUv).r;
+  float a = 0.25 * (texture(uField, vL).r + texture(uField, vR).r + texture(uField, vT).r + texture(uField, vB).r);
+  o = vec4(mix(c, a, uAmount), 0.0, 0.0, 1.0);
 }`,
 
-  vorticity: HEAD + `
-uniform sampler2D uVelocity, uCurl;
-uniform float uCurlAmount, uDt;
-void main() {
-  float L = texture(uCurl, vL).x, R = texture(uCurl, vR).x;
-  float T = texture(uCurl, vT).x, B = texture(uCurl, vB).x, C = texture(uCurl, vUv).x;
-  vec2 force = 0.5 * vec2(abs(T) - abs(B), abs(R) - abs(L));
-  force /= length(force) + 1e-4;
-  force *= uCurlAmount * C;
-  force.y *= -1.0;
-  vec2 v = texture(uVelocity, vUv).xy + force * uDt;
-  o = vec4(clamp(v, -1000.0, 1000.0), 0.0, 1.0);
-}`,
-
-  divergence: HEAD + `
-uniform sampler2D uVelocity;
-void main() {
-  float L = texture(uVelocity, vL).x, R = texture(uVelocity, vR).x;
-  float T = texture(uVelocity, vT).y, B = texture(uVelocity, vB).y;
-  vec2 C = texture(uVelocity, vUv).xy;
-  if (vL.x < 0.0) L = -C.x;
-  if (vR.x > 1.0) R = -C.x;
-  if (vT.y > 1.0) T = -C.y;
-  if (vB.y < 0.0) B = -C.y;
-  o = vec4(0.5 * (R - L + T - B), 0.0, 0.0, 1.0);
-}`,
-
-  scale: HEAD + `
-uniform sampler2D uTexture;
-uniform float uValue;
-void main() { o = uValue * texture(uTexture, vUv); }`,
-
-  pressure: HEAD + `
-uniform sampler2D uPressure, uDivergence;
-void main() {
-  float L = texture(uPressure, vL).x, R = texture(uPressure, vR).x;
-  float T = texture(uPressure, vT).x, B = texture(uPressure, vB).x;
-  o = vec4((L + R + B + T - texture(uDivergence, vUv).x) * 0.25, 0.0, 0.0, 1.0);
-}`,
-
-  gradient: HEAD + `
-uniform sampler2D uPressure, uVelocity;
-void main() {
-  float L = texture(uPressure, vL).x, R = texture(uPressure, vR).x;
-  float T = texture(uPressure, vT).x, B = texture(uPressure, vB).x;
-  o = vec4(texture(uVelocity, vUv).xy - vec2(R - L, T - B), 0.0, 1.0);
-}`,
-
-  advect: HEAD + `
-uniform sampler2D uVelocity, uSource;
-uniform vec2 uSimTexel;
-uniform float uDt, uDissipation;
-void main() {
-  vec2 back = vUv - uDt * texture(uVelocity, vUv).xy * uSimTexel;
-  o = texture(uSource, back) / (1.0 + uDissipation * uDt);
-}`,
-
-  // Which point of the board each pixel holds, stored as an offset from where it started
-  // Where the board is stretched past recognition it heals faster, so it never turns to mush
-  carry: HEAD + `
-uniform sampler2D uVelocity, uOffset;
-uniform vec2 uSimTexel, uSize, uTexel;
-uniform float uDt, uRelax, uHeal;
-void main() {
-  vec2 back = vUv - uDt * texture(uVelocity, vUv).xy * uSimTexel;
-  vec2 d = texture(uOffset, back).xy + (back - vUv) * uSize;
-  vec2 gx = (texture(uOffset, vR).xy - texture(uOffset, vL).xy) / (2.0 * uTexel.x * uSize.x);
-  vec2 gy = (texture(uOffset, vT).xy - texture(uOffset, vB).xy) / (2.0 * uTexel.y * uSize.y);
-  float stretch = length(gx) + length(gy);
-  // Torn places are smoothed toward their neighbours (no new edges), everything relaxes slowly
-  vec2 avg = 0.25 * (texture(uOffset, vL).xy + texture(uOffset, vR).xy + texture(uOffset, vT).xy + texture(uOffset, vB).xy);
-  d = mix(d, avg, clamp(uHeal * smoothstep(1.5, 5.0, stretch), 0.0, 0.5));
-  o = vec4(d * exp(-uDt * uRelax), 0.0, 1.0);
-}`,
-
-  // The board: fibres lean and wander; streaks are thin across them and long along them
+  // The board. Fibres lean and wander; streaks are thin across them and long along them;
+  // z (from the brush and the scroll) picks the slice
   grain: HEAD + NOISE + `
-uniform sampler2D uOffset;
+uniform sampler2D uField;
 uniform vec2 uSize;
-uniform float uSeed;
+uniform float uSeed, uZ;
 void main() {
-  vec2 m = vUv * uSize + texture(uOffset, vUv).xy;
+  vec2 m = vUv * uSize;
+  float z = texture(uField, vUv).r + uZ;
   vec2 q = m + uSeed * vec2(13.1, 7.7);
-  float f1 = fbm(q * vec2(0.75, 0.42));
+  float f1 = fbm(q * vec2(0.75, 0.42));               // the bends stay; only connections change
   float f2 = fbm(q * vec2(1.8, 1.0) + 4.0);
   float w = q.x + 0.36 * q.y + 0.75 * f1 + 0.1 * f2;    // across the fibres
   float s = q.y + 0.3 * f1;                              // along them
-  float n1 = gnoise(vec2(w * 54.0, s * 1.6));
-  float n2 = gnoise(vec2(w * 112.0 + 3.7, s * 2.8 + 1.3));
+
+  float n1 = gnoise3(vec3(w * 54.0, s * 1.6, z));
+  float n2 = gnoise3(vec3(w * 112.0 + 3.7, s * 2.8 + 1.3, z * 1.4 + 5.0));
   float n3 = gnoise(vec2(w * 180.0 + 9.1, s * 4.0 + 4.2));
-  float band = gnoise(vec2(w * 6.0 + 2.0, s * 0.6));
-  float v = 0.62 * n1 + 0.24 * n2 + 0.07 * n3 + 0.32 * band;
+  float band = gnoise3(vec3(w * 6.0 + 2.0, s * 0.6, z * 0.4 + 9.0));
+  float v = 0.55 * n1 + 0.22 * n2 + 0.07 * n3 + 0.3 * band;
+
   float fw = fwidth(v) * 0.7 + 1e-4;
-  float cream = smoothstep(0.1 - fw, 0.1 + fw, v);
+  float cream = smoothstep(0.035 - fw, 0.035 + fw, v);
   float vein = smoothstep(-0.26, -0.46, v);
   float h = smoothstep(-0.22, 0.3, v);
   o = vec4(cream, vein, h, band * 0.6 + 0.5);
@@ -235,7 +186,7 @@ function makeProgram(gl, vert, frag) {
   const u = {};
   for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) {
     const name = gl.getActiveUniform(p, i).name;
-    u[name] = gl.getUniformLocation(p, name);
+    u[name.replace('[0]', '')] = gl.getUniformLocation(p, name);
   }
   return { p, u };
 }
@@ -247,19 +198,19 @@ class Wood {
     this.canvas = canvas;
     this.seed = seed;
     this.t = 0;
+    this.z = 0;                   // the whole board's slice (set from the scroll)
     this.running = false;
     this.quality = 1;
     this.frameTimes = [];
-    this.splats = [];
+    this.dabs = [];               // brush dabs waiting for the next frame
     this.strokes = [];            // scripted pointer paths
     this.pointer = null;          // last pointer position in css px, inside the canvas
 
     const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false });
     this.gl = gl;
     if (!gl) { canvas.style.background = PALETTE.brown; return; }
-    // Half-float targets for the fluid; without them the board is drawn, but cannot be stirred
-    this.fluid = !!gl.getExtension('EXT_color_buffer_float');
-    gl.getExtension('OES_texture_float_linear');
+    // A float target keeps the brush's small steps; without it the board is drawn, unchangeable
+    this.paintable = !!gl.getExtension('EXT_color_buffer_float');
 
     const vert = compile(gl, gl.VERTEX_SHADER, VERT);
     this.programs = {};
@@ -274,7 +225,6 @@ class Wood {
     this.resize();
     new ResizeObserver(() => this.resize()).observe(canvas);
     addEventListener('pointermove', (e) => this.onMove(e), { passive: true });
-    addEventListener('pointerdown', (e) => this.onDown(e), { passive: true });
   }
 
   /* ---------- targets ---------- */
@@ -329,23 +279,16 @@ class Wood {
     if (this.grain) this.grain.free();
     this.grain = this.target(cw, ch, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);
 
-    // The fluid's grid: one cell per ~7 css px; the carried board: one per ~2.5 px
-    const sim = [Math.min(360, Math.ceil(w / 7)), Math.min(360, Math.ceil(h / 7))];
-    const off = [Math.min(1024, Math.ceil(w / 2.5)), Math.min(1024, Math.ceil(h / 2.5))];
-    this.cellPx = h / sim[1];
-    if (this.fluid) {
-      const same = this.vel && this.vel.w === sim[0] && this.vel.h === sim[1];
-      if (!same) {
-        for (const k of ['vel', 'pres', 'offset', 'curl', 'div']) if (this[k]) this[k].free();
-        this.vel = this.pair(sim[0], sim[1], gl.RG16F, gl.RG, gl.HALF_FLOAT);
-        this.pres = this.pair(sim[0], sim[1], gl.R16F, gl.RED, gl.HALF_FLOAT);
-        this.curl = this.target(sim[0], sim[1], gl.R16F, gl.RED, gl.HALF_FLOAT);
-        this.div = this.target(sim[0], sim[1], gl.R16F, gl.RED, gl.HALF_FLOAT);
-        this.offset = this.pair(off[0], off[1], gl.RG16F, gl.RG, gl.HALF_FLOAT);
-        if (!this.vel.ok || !this.offset.ok) this.fluid = false;
-      }
+    // The brush's field: one cell per ~4 css px. Kept across resizes of the same size.
+    const fw = Math.min(1024, Math.ceil(w / 4)), fh = Math.min(1024, Math.ceil(h / 4));
+    if (this.paintable && !(this.field && this.field.w === fw && this.field.h === fh)) {
+      if (this.field) this.field.free();
+      if (this.shown) this.shown.free();
+      this.field = this.pair(fw, fh, gl.R16F, gl.RED, gl.HALF_FLOAT);
+      this.shown = this.pair(fw, fh, gl.R16F, gl.RED, gl.HALF_FLOAT);
+      if (!this.field.ok || !this.shown.ok) this.paintable = false;
     }
-    if (!this.fluid && !this.still) this.still = this.target(1, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);
+    if (!this.paintable && !this.blank) this.blank = this.target(1, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);
     this.render();
   }
 
@@ -361,51 +304,21 @@ class Wood {
   onMove(e) {
     const p = this.local(e);
     if (!p.inside) { this.pointer = null; return; }
-    const now = e.timeStamp || performance.now();
-    if (this.pointer) this.stroke(this.pointer, [p.x, p.y], (now - this.pointerTime) / 1000, e.buttons ? 1.8 : 1);
+    if (this.pointer) this.stroke(this.pointer, [p.x, p.y], e.buttons ? 2 : 1);
     this.pointer = [p.x, p.y];
-    this.pointerTime = now;
   }
 
-  onDown(e) {
-    const p = this.local(e);
-    if (p.inside) this.knot(p.x, p.y);
-  }
-
-  // A pointer movement from a to b (css px) over `secs`: pushes the liquid at the pointer's
-  // speed, with splats along the way so a fast stroke stays one stroke
-  stroke(a, b, secs, gain = 1) {
+  // A pointer movement from a to b (css px). Dabs every half radius; each adds in proportion to
+  // the distance it covers, so a pass changes the board by the same amount at any speed.
+  stroke(a, b, gain = 1) {
     const dx = b[0] - a[0], dy = b[1] - a[1];
     const len = Math.hypot(dx, dy);
     if (len < 0.5) return;
-    const t = Math.min(0.1, Math.max(1 / 240, secs || 1 / 60));
-    const radius = Wood.BRUSH;
-    const steps = Math.min(16, Math.ceil(len / (radius * 0.5)));
-    // Overlapping splats add up; scale each so the sum matches the pointer's speed
-    const share = Math.min(1, len / steps / (radius * 1.77));
+    const r = Wood.BRUSH;
+    const steps = Math.min(40, Math.ceil(len / (r * 0.5)));
+    const each = (Wood.GROWTH * gain * Math.min(len, r * 20)) / r / steps;
     for (let i = 1; i <= steps; i++) {
-      this.splats.push({
-        x: a[0] + (dx * i) / steps, y: a[1] + (dy * i) / steps,
-        vx: (dx / t) * share * gain, vy: (-dy / t) * share * gain, spin: 0, radius,
-      });
-    }
-  }
-
-  // A vortex: the fibres wind around it, like a knot
-  knot(x, y) {
-    const spin = (Math.random() < 0.5 ? -1 : 1) * (150 + Math.random() * 60);
-    this.splats.push({ x, y, vx: 0, vy: 0, spin, radius: Wood.BRUSH * 1.2 });
-  }
-
-  // Scrolling drags the liquid a little, as if it lagged behind the page
-  nudge(dy) {
-    if (!this.running || !this.fluid || Math.abs(dy) < 1) return;
-    const [w, h] = this.css;
-    for (let i = 0; i < 3; i++) {
-      this.splats.push({
-        x: w * (0.2 + 0.3 * i + (Math.random() - 0.5) * 0.15), y: h * (0.3 + Math.random() * 0.4),
-        vx: (Math.random() - 0.5) * Math.abs(dy) * 2, vy: Math.max(-400, Math.min(400, dy * 3)), spin: 0, radius: 120,
-      });
+      this.dabs.push({ x: a[0] + (dx * i) / steps, y: a[1] + (dy * i) / steps, amount: each });
     }
   }
 
@@ -423,9 +336,8 @@ class Wood {
       const k = f - i;
       const [ax, ay] = s.points[i], [bx, by] = s.points[i + 1];
       const p = [(ax + (bx - ax) * k) * this.css[0], (ay + (by - ay) * k) * this.css[1]];
-      if (s.last) this.stroke(s.last, p, (now - s.lastTime) / 1000, 1);
+      if (s.last) this.stroke(s.last, p);
       s.last = p;
-      s.lastTime = now;
       return t < 1;
     });
   }
@@ -451,89 +363,39 @@ class Wood {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
-  simulate(dt) {
-    const gl = this.gl, vel = this.vel, pres = this.pres;
-    let u;
-
-    u = this.use('ambient');
-    gl.uniform1i(u.uVelocity, vel.read.bind(0));
-    gl.uniform1f(u.uTime, this.t + this.seed * 40);
-    gl.uniform1f(u.uDt, dt);
-    gl.uniform1f(u.uAmp, Wood.AMBIENT);
-    gl.uniform1f(u.uAspect, this.aspect);
-    this.blit(vel.write); vel.swap();
-
-    for (const s of this.splats) {
-      // Velocity in css px per second to cells per second
-      const k = Wood.FORCE / this.cellPx;
-      u = this.use('splat');
-      gl.uniform1i(u.uTarget, vel.read.bind(0));
-      gl.uniform2f(u.uPoint, s.x / this.css[0], 1 - s.y / this.css[1]);
-      gl.uniform3f(u.uForce, s.vx * k, s.vy * k, s.spin);
+  paint(dt) {
+    const gl = this.gl, f = this.field;
+    let u = this.use('ease');
+    gl.uniform1i(u.uShown, this.shown.read.bind(0));
+    gl.uniform1i(u.uTarget, f.read.bind(1));
+    gl.uniform1f(u.uAmount, 1 - Math.exp(-dt / Wood.FLOW));
+    this.blit(this.shown.write); this.shown.swap();
+    if (!this.dabs.length) return;
+    for (const d of this.dabs) {
+      u = this.use('paint');
+      gl.uniform1i(u.uField, f.read.bind(0));
+      gl.uniform1f(u.uStretch, Wood.STRETCH);
+      gl.uniform2f(u.uPoint, d.x / this.css[0], 1 - d.y / this.css[1]);
+      gl.uniform1f(u.uAmount, d.amount);
+      gl.uniform1f(u.uRadius, Math.pow(Wood.BRUSH / this.css[1], 2));
       gl.uniform1f(u.uAspect, this.aspect);
-      gl.uniform1f(u.uRadius, Math.pow(s.radius / this.css[1], 2));
-      this.blit(vel.write); vel.swap();
+      this.blit(f.write); f.swap();
     }
-    this.splats.length = 0;
-
-    u = this.use('curl', vel.texel);
-    gl.uniform1i(u.uVelocity, vel.read.bind(0));
-    this.blit(this.curl);
-
-    u = this.use('vorticity', vel.texel);
-    gl.uniform1i(u.uVelocity, vel.read.bind(0));
-    gl.uniform1i(u.uCurl, this.curl.bind(1));
-    gl.uniform1f(u.uCurlAmount, Wood.CURL);
-    gl.uniform1f(u.uDt, dt);
-    this.blit(vel.write); vel.swap();
-
-    u = this.use('divergence', vel.texel);
-    gl.uniform1i(u.uVelocity, vel.read.bind(0));
-    this.blit(this.div);
-
-    u = this.use('scale');
-    gl.uniform1i(u.uTexture, pres.read.bind(0));
-    gl.uniform1f(u.uValue, 0.8);
-    this.blit(pres.write); pres.swap();
-
-    u = this.use('pressure', vel.texel);
-    gl.uniform1i(u.uDivergence, this.div.bind(0));
-    for (let i = 0; i < 20; i++) {
-      gl.uniform1i(u.uPressure, pres.read.bind(1));
-      this.blit(pres.write); pres.swap();
-    }
-
-    u = this.use('gradient', vel.texel);
-    gl.uniform1i(u.uPressure, pres.read.bind(0));
-    gl.uniform1i(u.uVelocity, vel.read.bind(1));
-    this.blit(vel.write); vel.swap();
-
-    u = this.use('advect');
-    gl.uniform1i(u.uVelocity, vel.read.bind(0));
-    gl.uniform1i(u.uSource, vel.read.bind(0));
-    gl.uniform2f(u.uSimTexel, ...vel.texel);
-    gl.uniform1f(u.uDt, dt);
-    gl.uniform1f(u.uDissipation, Wood.VISCOSITY);
-    this.blit(vel.write); vel.swap();
-
-    u = this.use('carry', this.offset.texel);
-    gl.uniform1i(u.uVelocity, vel.read.bind(0));
-    gl.uniform1i(u.uOffset, this.offset.read.bind(1));
-    gl.uniform2f(u.uSimTexel, ...vel.texel);
-    gl.uniform2f(u.uSize, ...this.size);
-    gl.uniform1f(u.uDt, dt);
-    gl.uniform1f(u.uRelax, Wood.RELAX);
-    gl.uniform1f(u.uHeal, Wood.HEAL);
-    this.blit(this.offset.write); this.offset.swap();
+    this.dabs.length = 0;
+    u = this.use('soften', f.texel);
+    gl.uniform1i(u.uField, f.read.bind(0));
+    gl.uniform1f(u.uAmount, 0.5);
+    this.blit(f.write); f.swap();
   }
 
   render() {
     const gl = this.gl;
     if (!gl || !this.grain) return;
     let u = this.use('grain');
-    gl.uniform1i(u.uOffset, (this.fluid ? this.offset.read : this.still).bind(0));
+    gl.uniform1i(u.uField, (this.paintable ? this.shown.read : this.blank).bind(0));
     gl.uniform2f(u.uSize, ...this.size);
     gl.uniform1f(u.uSeed, this.seed);
+    gl.uniform1f(u.uZ, this.z);
     this.blit(this.grain);
 
     u = this.use('composite', this.grain.texel);
@@ -546,7 +408,8 @@ class Wood {
 
   frame(now, dt) {
     this.playGestures(now);
-    if (this.fluid) this.simulate(dt);
+    if (this.paintable) this.paint(dt);
+    else this.dabs.length = 0;
     this.render();
   }
 
@@ -571,7 +434,7 @@ class Wood {
       // A long gap is the tab having been hidden, not slow drawing: it must not lower the resolution
       if (gap < 250) this.adapt(gap); else this.frameTimes = [];
       const dt = Math.min(1 / 30, Math.max(1 / 240, gap / 1000));
-      if (!reduce) this.t += dt;
+      this.t += reduce ? 10 : dt;
       this.frame(now, dt);
       requestAnimationFrame(loop);
     };
@@ -582,13 +445,11 @@ class Wood {
 }
 
 Wood.UNIT = 440;        // css px per unit of the board: sets how fine the streaks are
-Wood.BRUSH = 40;        // css px: the reach of the pointer
-Wood.FORCE = 0.9;       // how much of the pointer's speed the liquid takes
-Wood.AMBIENT = 0;       // a slow current of its own (0: the wood only moves when touched)
-Wood.CURL = 2;          // vorticity confinement: how much the liquid curls
-Wood.VISCOSITY = 1.6;   // how fast motion dies down (per second)
-Wood.RELAX = 0.02;      // how fast the board returns to its original grain (per second)
-Wood.HEAL = 0.35;       // how much torn places are smoothed each frame
+Wood.BRUSH = 80;        // css px: the reach of the pointer
+Wood.GROWTH = 0.3;      // how much one pass of the pointer changes the grain
+Wood.STRETCH = 3.5;     // the brush is this many times longer along the fibres
+Wood.FLOW = 0.35;       // seconds the fibres take to settle into their new shape
+Wood.SCROLL = 0.00022;  // how much scrolling changes the whole board, per px
 
 window.Wood = Wood;
 window.WOOD_PALETTE = PALETTE;

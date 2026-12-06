@@ -65,7 +65,11 @@ function renderHero(now) {
   plank.style.clipPath = slatsPolygon(slatRects(box, q, gap));
 
   const introText = clamp((t - 0.35) / 0.9);
-  copy.style.opacity = (easeOutExpo(introText) * (1 - clamp(e * 2.2))).toFixed(3);
+  // Faded text must not sit over the wood catching the pointer
+  const copyOpacity = easeOutExpo(introText) * (1 - clamp(e * 2.2));
+  copy.style.opacity = copyOpacity.toFixed(3);
+  copy.style.pointerEvents = copyOpacity < 0.5 ? 'none' : '';
+  copy.style.visibility = copyOpacity === 0 && t > 1 ? 'hidden' : '';
   copy.style.transform = `translate(${-e * 90}px, ${W < 820 ? 0 : '-50%'}) translateY(${(1 - easeOutExpo(introText)) * 18}px)`;
   const c = clamp((e - 0.72) / 0.25);
   card.style.opacity = c.toFixed(3);
@@ -83,14 +87,13 @@ function renderHero(now) {
 }
 requestAnimationFrame(renderHero);
 
-// Once the slats are in, an invisible hand stirs the plank and leaves a knot: it is alive
+// Once the slats are in, an invisible hand passes over the plank: it is alive
 if (!reduceMotion) {
   setTimeout(() => {
     const W = plank.clientWidth, H = plank.clientHeight;
     const [L, T, R, B] = heroBox(W, H).map((v, i) => v / (i % 2 ? H : W));
     const x = (f) => L + (R - L) * f, y = (f) => T + (B - T) * f;
     heroWood.gesture([[x(0.55), y(0.08)], [x(0.3), y(0.3)], [x(0.72), y(0.52)], [x(0.36), y(0.74)], [x(0.5), y(0.94)]], 1900);
-    setTimeout(() => heroWood.knot(x(0.58) * W, y(0.42) * H), 1300);
   }, 1500);
 }
 
@@ -124,13 +127,10 @@ document.querySelectorAll('.reveal').forEach((el, k) => {
   }, { threshold: 0.25 }).observe(el.parentElement);  // the element itself is clipped away
 });
 
-/* ---------------- scrolling stirs the wood a little ---------------- */
-let lastScroll = scrollY;
-addEventListener('scroll', () => {
-  const dy = scrollY - lastScroll;
-  lastScroll = scrollY;
-  for (const w of woods) w.nudge(dy);
-}, { passive: true });
+/* ---------------- scrolling moves the grain a little, and back ---------------- */
+const onScroll = () => { for (const w of woods) w.z = scrollY * Wood.SCROLL; };
+addEventListener('scroll', onScroll, { passive: true });
+onScroll();
 
 /* ---------------- copy buttons ---------------- */
 document.querySelectorAll('[data-copy]').forEach((btn) => {
