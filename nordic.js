@@ -141,14 +141,33 @@ const TILE = 20, STITCH_W = 10, STITCH_H = 8;
 // Charcoal and undyed wool, with a teak stripe: the knitting is the picture, so it keeps its colour.
 // In the dark theme it is knitted the other way round, dark stars on white, as Selbu mittens are.
 const YARNS = {
-  light: { M: [42, 42, 42], P: [236, 232, 224], A: [140, 68, 20], gap: 'rgb(22, 22, 22)' },
-  dark: { M: [234, 231, 224], P: [38, 38, 38], A: [140, 68, 20], gap: 'rgb(196, 193, 187)' },
+  // H: the crook of the knitted logo, honey on charcoal, oiled teak on undyed wool
+  light: { M: [42, 42, 42], P: [236, 232, 224], A: [140, 68, 20], H: [208, 149, 92], gap: 'rgb(22, 22, 22)' },
+  dark: { M: [234, 231, 224], P: [38, 38, 38], A: [140, 68, 20], H: [110, 53, 18], gap: 'rgb(196, 193, 187)' },
 };
 const theme = () => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
 
-function star(x, y, s = 4) {          // cells of a Selbu star centred at 0,0
-  const ax = Math.abs(x), ay = Math.abs(y);
-  return (ax >= 1 && ax <= s && ay > ax && ay <= ax + s) || (ay >= 1 && ay <= s && ax > ay && ax <= ay + s);
+// The logo (logo/final) charted in stitches: 'P' for the prompt, 'H' for the crook, null for wool.
+// A stitch is wider than tall, so the chart has fewer columns than rows to keep the mark's shape.
+function logoChart(rows, weight = 14) {
+  const cols = Math.round(rows * STITCH_H / STITCH_W), k = 8;
+  const mask = (d) => {
+    const c = document.createElement('canvas');
+    c.width = cols * k; c.height = rows * k;
+    const g = c.getContext('2d');
+    g.scale(c.width / 78, c.height / 78); g.translate(-7, -10);
+    Object.assign(g, { lineWidth: weight, lineCap: 'round', lineJoin: 'round' });
+    g.stroke(new Path2D(d));
+    const px = g.getImageData(0, 0, c.width, c.height).data;
+    return (x, y) => {
+      let sum = 0;
+      for (let j = 0; j < k; j++) for (let i = 0; i < k; i++) sum += px[((y * k + j) * c.width + x * k + i) * 4 + 3];
+      return sum / (k * k * 255) > 0.45;
+    };
+  };
+  const chev = mask('M14 30l18 16-18 16'), crook = mask('M46 80V34a16 16 0 0 1 32 0v8');
+  const at = (x, y) => (x < 0 || y < 0 || x >= cols || y >= rows ? null : crook(x, y) ? 'H' : chev(x, y) ? 'P' : null);
+  return { cols, rows, at };
 }
 
 function knitRows() {
@@ -158,10 +177,12 @@ function knitRows() {
     (x) => (zig(0)(x) ? 'P' : 'M'), (x) => (zig(1)(x) ? 'P' : 'M'), (x) => (zig(2)(x) ? 'P' : 'M'),
     () => 'M',
   ];
+  const logo = logoChart(17);
+  const left = Math.floor((TILE - logo.cols) / 2);
   for (let y = 8; y >= -8; y--) {
     rows.push((x) => {
-      const cx = x - 10;                         // the star, in the middle of the repeat
-      if (star(cx, y)) return 'P';
+      const mark = logo.at(x - left, 8 - y);     // the logo where the Selbu star used to be
+      if (mark) return mark;
       const dx = Math.min(x, TILE - x);          // the cross, at the seam between two stars
       return (dx === 0 && Math.abs(y) <= 1) || (dx === 1 && y === 0) ? 'P' : 'M';
     });

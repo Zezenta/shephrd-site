@@ -14,7 +14,7 @@ Open `index.html` in a browser; no build step.
 `nordic.html` is a Scandinavian variant on the same wood. The interface is white with black ink in
 alpha steps, one sans (Albert Sans) and no decoration; colour lives only in what the page shows: the
 teak slat panel on felt with the afternoon sun through a window on the wall and the wood, a band of
-Norwegian knitting (Selbu stars) for the agents, the chat and terminal mockups, and the brand mark.
+Norwegian knitting for the agents, with the logo knitted where a Selbu star would be, the chat and terminal mockups, and the brand mark.
 How it works reads as flat-pack assembly instructions (the agents are the sheep in the parts list),
 and the platforms are compared side by side as three finishes.
 It opens in dark mode (near-black canvas, white ink, the teak a little in shadow, the knitting
