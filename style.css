@@ -35,8 +35,12 @@ code { font: 0.88em var(--mono); background: rgba(140, 68, 20, 0.1); padding: 0.
 .nav.on-wood { mix-blend-mode: normal; color: var(--cream); background: rgba(94, 43, 10, 0.92); padding-top: 14px; padding-bottom: 14px; }
 .nav.solid { mix-blend-mode: normal; background: rgba(253, 241, 216, 0.88); backdrop-filter: blur(10px); padding-top: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
 .brand { text-decoration: none; font-size: 16px; }
-.brand-mark { color: var(--wood); margin-right: 4px; }
-.nav.on-wood .brand-mark { color: var(--cream); }
+.brand { display: inline-flex; align-items: center; gap: 8px; }
+/* The mark: a prompt and a crook (logo/final) */
+.brand-mark { width: 20px; height: 20px; fill: none; stroke-width: 11; stroke-linecap: round; stroke-linejoin: round; }
+.brand-mark .chev { stroke: currentColor; }
+.brand-mark .crook { stroke: var(--wood); }
+.nav.on-wood .brand-mark .crook { stroke: var(--cream); }
 .nav nav { display: flex; gap: clamp(14px, 2.4vw, 34px); }
 .nav nav a { text-decoration: none; opacity: 0.8; }
 .nav nav a:hover { opacity: 1; text-decoration: underline; text-underline-offset: 4px; }

@@ -97,7 +97,12 @@ h3 { margin: 0; }
 }
 .nav a { pointer-events: auto; text-decoration: none; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 19px; letter-spacing: -0.03em; color: var(--ink); }
-.mark { width: 17px; height: 17px; border-radius: 3px; background: repeating-linear-gradient(90deg, var(--teak) 0 3.4px, transparent 3.4px 6.2px); }
+/* The mark: a prompt and a crook (logo/final). Ink follows the text; the crook is oiled teak */
+.mark { width: 22px; height: 22px; fill: none; stroke-width: 11; stroke-linecap: round; stroke-linejoin: round; }
+.mark .chev { stroke: currentColor; }
+.mark .crook { stroke: var(--crook, #6e3512); transition: stroke 0.2s ease; }
+[data-theme="dark"] .mark .crook { --crook: #d0955c; }
+.nav.on-wood .mark .crook { --crook: #f3e2c7; }
 .nav nav { display: flex; align-items: baseline; gap: clamp(16px, 2.4vw, 36px); }
 .nav nav a { color: var(--ink-2); transition: color 0.2s ease; }
 .nav.on-wood { background: rgb(10 10 10 / 82%); backdrop-filter: blur(10px); }
