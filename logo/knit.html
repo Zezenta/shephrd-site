@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Shephrd mark, knitted</title>
+<link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  body{margin:0;background:#fff;font:15px "Albert Sans",sans-serif;color:#000}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding:32px}
+  .card{background:#f4f4f4;border-radius:12px;overflow:hidden}
+  .card .art{display:grid;place-items:center;padding:24px;min-height:330px}
+  .card.dark .art{background:#0a0a0a}
+  canvas{display:block;max-width:100%}
+  .label{margin:0;padding:12px 16px 14px;color:rgb(0 0 0/56%)} .label b{color:#000;font-weight:600}
+</style></head><body><div class="grid" id="grid"></div>
+<script>
+// The mark, as in logo/final: a prompt and a crook in a 78-unit box
+const CHEV = 'M14 30l18 16-18 16', CROOK = 'M46 80V34a16 16 0 0 1 32 0v8';
+const SW = 10, SH = 8;   // a stitch is wider than tall, as in the knitted band
+const YARNS = {
+  light: { bg: [236, 232, 224], ink: [42, 42, 42], teak: [110, 53, 18], edge: [140, 68, 20], gap: 'rgb(196,193,187)' },
+  dark: { bg: [38, 38, 38], ink: [234, 231, 224], teak: [208, 149, 92], edge: [140, 68, 20], gap: 'rgb(22,22,22)' },
+  teak: { bg: [110, 53, 18], ink: [243, 226, 199], teak: [208, 149, 92], edge: [243, 226, 199], gap: 'rgb(70,32,10)' },
+};
+
+// Which cells each path covers: draw it at chart size and keep cells mostly inside the stroke
+function chart(rows, weight = 11) {
+  const cols = Math.round(rows * SH / SW);
+  const mask = (d) => {
+    const c = new OffscreenCanvas(cols * 8, rows * 8), g = c.getContext('2d');
+    g.scale(c.width / 78, c.height / 78); g.translate(-7, -10);
+    Object.assign(g, { lineWidth: weight, lineCap: 'round', lineJoin: 'round', strokeStyle: '#000' });
+    g.stroke(new Path2D(d));
+    const px = g.getImageData(0, 0, c.width, c.height).data;
+    return (x, y) => {
+      let sum = 0;
+      for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) sum += px[((y * 8 + j) * c.width + x * 8 + i) * 4 + 3];
+      return sum / (64 * 255) > 0.45;
+    };
+  };
+  const chev = mask(CHEV), crook = mask(CROOK);
+  return { cols, rows, at: (x, y) => (crook(x, y) ? 'teak' : chev(x, y) ? 'ink' : 'bg') };
+}
+
+function knit(rows, yarn, { frame = true, weight = 11 } = {}) {
+  const Y = YARNS[yarn], ch = chart(rows, weight);
+  const pad = frame ? 4 : 2;          // stitches of plain wool, plus the frame rows
+  const W = ch.cols + pad * 2, H = ch.rows + pad * 2;
+  const dpr = 2, c = document.createElement('canvas');
+  c.width = W * SW * dpr; c.height = H * SH * dpr;
+  c.style.width = `${W * SW}px`;
+  const g = c.getContext('2d'); g.scale(dpr, dpr);
+  g.fillStyle = Y.gap; g.fillRect(0, 0, W * SW, H * SH);
+  let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let k = 'bg';
+    const edge = Math.min(x, y, W - 1 - x, H - 1 - y);
+    if (frame && edge === 0) k = 'edge';                                   // a teak border
+    else if (frame && edge === 2 && (x + y) % 2 === 0) k = 'ink';          // a row of dots, like the band's
+    else { const cx = x - pad, cy = y - pad; if (cx >= 0 && cy >= 0 && cx < ch.cols && cy < ch.rows) k = ch.at(cx, cy); }
+    const base = Y[k], cx = x * SW + SW / 2, cy = y * SH + SH / 2;
+    for (const s of [-1, 1]) {
+      const m = 0.9 + rnd() * 0.16;
+      g.fillStyle = `rgb(${base.map((v) => Math.min(255, Math.round(v * m))).join(',')})`;
+      g.beginPath(); g.ellipse(cx + s * SW * 0.22, cy, SW * 0.25, SH * 0.66, s * 0.52, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(255,255,255,0.07)';
+      g.beginPath(); g.ellipse(cx + s * SW * 0.25, cy - SH * 0.18, SW * 0.12, SH * 0.3, s * 0.52, 0, Math.PI * 2); g.fill();
+    }
+  }
+  return c;
+}
+
+const items = [
+  [36, 'light', {}, 'Lana cruda', 'Tinta carbón y cayado en teca sobre lana sin teñir, con borde de teca y una fila de puntos.'],
+  [36, 'dark', {}, 'Lana oscura', 'Al revés: crema y miel sobre carbón. El del modo oscuro.', true],
+  [36, 'teak', {}, 'Lana teca', 'Crema sobre teca, como el icono de app.'],
+  [24, 'light', { frame: false, weight: 13 }, 'Parche chico', 'Menos puntos (24 filas), trazo más grueso: como un parche cosido.'],
+  [48, 'light', { frame: false }, 'Más fino', '48 filas: las curvas del cayado se ven redondas.'],
+  [18, 'light', { frame: false, weight: 15 }, 'Mínimo', '18 filas, para un favicon tejido.'],
+];
+const grid = document.getElementById('grid');
+items.forEach(([rows, yarn, opts, name, note, dark], i) => {
+  const card = document.createElement('div');
+  card.className = 'card' + (dark ? ' dark' : '');
+  const art = document.createElement('div'); art.className = 'art'; art.append(knit(rows, yarn, opts));
+  card.append(art);
+  card.insertAdjacentHTML('beforeend', `<p class="label"><b>${i + 1} · ${name}.</b> ${note}</p>`);
+  grid.append(card);
+});
+</script></body></html>
