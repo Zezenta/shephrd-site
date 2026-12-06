@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Shephrd mark: colours</title>
+<link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@500;600&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<style>
+  body{margin:0;background:#fff;font:15px "Albert Sans",sans-serif;color:#000}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding:32px}
+  .card{border-radius:12px;overflow:hidden;background:#f4f4f4}
+  .big{display:grid;grid-template-columns:1fr 1fr 1fr}
+  .big div{display:grid;place-items:center;height:170px}
+  .label{margin:0;padding:12px 16px 14px;color:rgb(0 0 0/56%)} .label b{color:#000;font-weight:600}
+  code{font:12px "JetBrains Mono",monospace;color:#000}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <symbol id="m" viewBox="0 0 96 96">
+    <path d="M14 30l18 16-18 16" fill="none" stroke="var(--a)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M46 80V34a16 16 0 0 1 32 0v4a6 6 0 0 0 6 6" fill="none" stroke="var(--b)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</defs></svg>
+<div class="grid" id="grid"></div>
+<script>
+// [name, note, light bg, light a, light b, dark bg, dark a, dark b, tile bg, tile a, tile b]
+const items = [
+  ['Tinta + teca', 'La de ahora. Neutra como la web, con la teca como único color.',
+    '#fff','#000','#8c4414', '#0a0a0a','#fff','#c87a3e', '#8c4414','#f3e2c7','#f3e2c7'],
+  ['Tinta + teca aceitada', 'Teca más profunda y menos naranja, la del modo oscuro de la madera.',
+    '#fff','#000','#6e3512', '#0a0a0a','#fff','#d0955c', '#6e3512','#fff','#d0955c'],
+  ['Teca + crema', 'Los dos colores de la madera de la landing: cálida, muy de marca.',
+    '#f3e2c7','#3a1a06','#8c4414', '#1b0f07','#f3e2c7','#d0955c', '#8c4414','#f3e2c7','#1b0f07'],
+  ['Todo teca', 'Un solo color, en dos tonos. Calmo, se nota menos el >.',
+    '#fff','#b0612f','#6e3512', '#0a0a0a','#8c4414','#d0955c', '#f3e2c7','#b0612f','#6e3512'],
+  ['Monocromo', 'Solo tinta. Lo más escandinavo; el color queda para la madera.',
+    '#fff','#000','#000', '#0a0a0a','#fff','#fff', '#000','#fff','#fff'],
+  ['Tinta + verde terminal', 'El > de la terminal en negro, el cayado en el verde de un prompt. Se aleja de la madera.',
+    '#fff','#000','#2f8f5b', '#0a0a0a','#fff','#4cc38a', '#0f2a1d','#fff','#4cc38a'],
+];
+const grid = document.getElementById('grid');
+items.forEach(([name, note, lb, la, lbb, db, da, dbb, tb, ta, tbb], i) => {
+  const cell = (bg, a, b, tile) => `<div style="background:${tile ? '#f4f4f4' : bg}"><svg width="110" height="110" style="--a:${a};--b:${b};${tile ? `background:${bg};border-radius:24px;padding:4px` : ''}"><use href="#m"/></svg></div>`;
+  grid.insertAdjacentHTML('beforeend', `<div class="card"><div class="big">${cell(lb, la, lbb)}${cell(db, da, dbb)}${cell(tb, ta, tbb, true)}</div>
+    <p class="label"><b>${i + 1} · ${name}.</b> ${note}<br><code>${la} ${lbb} · ${da} ${dbb}</code></p></div>`);
+});
+</script></body></html>
