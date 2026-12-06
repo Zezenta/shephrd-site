@@ -138,8 +138,13 @@ document.querySelectorAll('.reveal').forEach((el, k) => {
 // stitches wide; each stitch is a V of two slanted legs, every one a little different.
 const knit = document.getElementById('knit');
 const TILE = 20, STITCH_W = 10, STITCH_H = 8;
-// Charcoal and undyed wool, with a teak stripe: the knitting is the picture, so it keeps its colour
-const YARN = { M: [42, 42, 42], P: [236, 232, 224], A: [140, 68, 20] };
+// Charcoal and undyed wool, with a teak stripe: the knitting is the picture, so it keeps its colour.
+// In the dark theme it is knitted the other way round, dark stars on white, as Selbu mittens are.
+const YARNS = {
+  light: { M: [42, 42, 42], P: [236, 232, 224], A: [140, 68, 20], gap: 'rgb(22, 22, 22)' },
+  dark: { M: [234, 231, 224], P: [38, 38, 38], A: [140, 68, 20], gap: 'rgb(196, 193, 187)' },
+};
+const theme = () => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
 
 function star(x, y, s = 4) {          // cells of a Selbu star centred at 0,0
   const ax = Math.abs(x), ay = Math.abs(y);
@@ -168,6 +173,7 @@ function knitRows() {
 }
 
 function knitTile(dpr) {
+  const YARN = YARNS[theme()];
   const rows = knitRows();
   const reps = 3;                                 // three repeats, so the variation does not show a period
   const w = TILE * reps * STITCH_W, h = rows.length * STITCH_H;
@@ -175,7 +181,7 @@ function knitTile(dpr) {
   c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
   const g = c.getContext('2d');
   g.scale(dpr, dpr);
-  g.fillStyle = 'rgb(22, 22, 22)';
+  g.fillStyle = YARN.gap;
   g.fillRect(0, 0, w, h);
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -205,7 +211,8 @@ if (knit) {
   const draw = () => {
     queued = false;
     const dpr = Math.min(devicePixelRatio || 1, 2);
-    if (!tile || dpr !== dprUsed) { tile = knitTile(dpr); dprUsed = dpr; }
+    const key = `${dpr} ${theme()}`;
+    if (!tile || key !== dprUsed) { tile = knitTile(dpr); dprUsed = key; }
     const w = knit.clientWidth;
     knit.style.height = `${tile.h}px`;
     if (knit.width !== Math.round(w * dpr)) { knit.width = Math.round(w * dpr); knit.height = Math.round(tile.h * dpr); }
@@ -219,6 +226,7 @@ if (knit) {
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) queue(); }).observe(knit);
   addEventListener('scroll', () => { if (visible && !reduceMotion) queue(); }, { passive: true });
   addEventListener('resize', queue);
+  addEventListener('themechange', queue);
   queue();
 }
 
@@ -226,6 +234,17 @@ if (knit) {
 const onScroll = () => { for (const w of woods) w.z = scrollY * Wood.SCROLL; };
 addEventListener('scroll', onScroll, { passive: true });
 onScroll();
+
+/* ---------------- light and dark ---------------- */
+const themeButton = document.getElementById('theme');
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  themeButton.textContent = t === 'dark' ? 'Light mode' : 'Dark mode';
+  try { localStorage.setItem('shephrd-theme', t); } catch { /* private mode: it lasts this visit */ }
+  dispatchEvent(new Event('themechange'));
+}
+themeButton.addEventListener('click', () => setTheme(theme() === 'dark' ? 'light' : 'dark'));
+setTheme(theme());
 
 /* ---------------- copy buttons ---------------- */
 document.querySelectorAll('[data-copy]').forEach((btn) => {

@@ -17,6 +17,9 @@ teak slat panel on felt with the afternoon sun through a window on the wall and 
 Norwegian knitting (Selbu stars) for the agents, the chat and terminal mockups, and the brand mark.
 How it works reads as flat-pack assembly instructions (the agents are the sheep in the parts list),
 and the platforms are compared side by side as three finishes.
+It opens in dark mode (near-black canvas, white ink, the teak a little in shadow, the knitting
+turned into the one light band, dark stars on white); a button in the nav switches to light and
+the choice is remembered.
 
 - `wood.js`: the grain, the brush field and the shading (WebGL2). Tunables at the end (`Wood.UNIT`, `Wood.BRUSH`, `Wood.GROWTH`, `Wood.FLOW`…).
 - `main.js`: the slat reveals and the scroll-driven hero.
