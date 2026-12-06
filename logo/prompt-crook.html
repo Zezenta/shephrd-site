@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Shephrd logo: prompt + crook</title>
+<link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@500;600&family=JetBrains+Mono:wght@600&display=swap" rel="stylesheet">
+<style>
+  body{margin:0;background:#fff;font:15px "Albert Sans",sans-serif;color:#000}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding:32px}
+  .card{background:#f4f4f4;border-radius:12px;padding:22px 24px 18px}
+  .row{display:flex;align-items:center;gap:20px;height:132px}
+  .sizes{display:flex;align-items:end;gap:14px;margin-top:6px;padding:12px 14px;border-radius:8px;background:#fff}
+  .sizes.dark{background:#0a0a0a}
+  .word{font-weight:600;font-size:34px;letter-spacing:-.03em}
+  .label{margin:12px 0 0;color:rgb(0 0 0/56%)} .label b{color:#000;font-weight:600}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <!-- A: underscore rises into a crook that hooks over to the left -->
+    <symbol id="A" viewBox="0 0 96 96"><rect width="96" height="96" rx="22" fill="#fff"/>
+      <path d="M20 30l17 15-17 15" fill="none" stroke="#000" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M44 68h22V36a10 10 0 0 0-20 0v5" fill="none" stroke="#8c4414" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <!-- B: same, dark tile -->
+    <symbol id="B" viewBox="0 0 96 96"><rect width="96" height="96" rx="22" fill="#141414"/>
+      <path d="M20 30l17 15-17 15" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M44 68h22V36a10 10 0 0 0-20 0v5" fill="none" stroke="#c87a3e" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <!-- C: one continuous stroke: > then the underscore then the crook -->
+    <symbol id="C" viewBox="0 0 96 96"><rect width="96" height="96" rx="22" fill="#8c4414"/>
+      <path d="M18 28l18 16-18 16M42 70h24V38a10 10 0 0 0-20 0v4" fill="none" stroke="#f3e2c7" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <!-- D: the crook is a tall block cursor with a rounded hook -->
+    <symbol id="D" viewBox="0 0 96 96"><rect width="96" height="96" rx="22" fill="#fff"/>
+      <path d="M20 30l17 15-17 15" fill="none" stroke="#000" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M50 74V36a12 12 0 0 1 24 0v8" fill="none" stroke="#8c4414" stroke-width="11" stroke-linecap="round"/></symbol>
+    <!-- E: thin monoline, more refined -->
+    <symbol id="E" viewBox="0 0 96 96"><rect width="96" height="96" rx="22" fill="#fff"/>
+      <path d="M22 33l14 13-14 13" fill="none" stroke="#000" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M44 66h20V38a9 9 0 0 0-18 0v4" fill="none" stroke="#8c4414" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <!-- F: no tile, the mark alone -->
+    <symbol id="F" viewBox="0 0 96 96">
+      <path d="M8 26l20 18-20 18" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M38 74h28V34a12 12 0 0 0-24 0v6" fill="none" stroke="#8c4414" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+<div class="grid" id="grid"></div>
+<script>
+const items = [
+  ['A', 'Base', 'El de antes, con el gancho cerrando hacia la izquierda como un cayado real.'],
+  ['B', 'Oscuro', 'Mismo trazo en negro; la teca se aclara para leerse sobre oscuro.'],
+  ['C', 'Un color', 'Todo en crema sobre teca: más marca, menos terminal.'],
+  ['D', 'Cursor de bloque', 'El cayado es un cursor grueso: se lee bien a 16 px.'],
+  ['E', 'Fino', 'Trazo delgado, más elegante y escandinavo; sufre en tamaños chicos.'],
+  ['F', 'Sin fondo', 'Solo el símbolo, para junto al nombre en la web y el README.'],
+];
+const grid = document.getElementById('grid');
+for (const [id, name, note] of items) {
+  const use = (s, extra = '') => `<svg width="${s}" height="${s}" ${extra}><use href="#${id}"/></svg>`;
+  grid.insertAdjacentHTML('beforeend', `<div class="card">
+    <div class="row">${use(96)}<span class="word">shephrd</span></div>
+    <div class="sizes">${use(64)}${use(32)}${use(16)}</div>
+    <div class="sizes dark" style="color:#fff">${use(64, 'style="color:#fff"')}${use(32, 'style="color:#fff"')}${use(16, 'style="color:#fff"')}</div>
+    <p class="label"><b>${id} · ${name}.</b> ${note}</p></div>`);
+}
+</script></body></html>
