@@ -236,9 +236,15 @@ addEventListener('scroll', onScroll, { passive: true });
 onScroll();
 
 /* ---------------- light and dark ---------------- */
+// On black the teak is oiled: a deeper, less orange brown with honey grain instead of cream,
+// so the lightest thing on screen is the text, not the wood
+const WOOD_LIGHT = { ...WOOD_PALETTE };
+const WOOD_DARK = { brown: '#6e3512', brownAlt: '#62300f', vein: '#45200a', cream: '#d0955c', creamAlt: '#bf8250' };
 const themeButton = document.getElementById('theme');
 function setTheme(t) {
   document.documentElement.dataset.theme = t;
+  Object.assign(WOOD_PALETTE, t === 'dark' ? WOOD_DARK : WOOD_LIGHT);
+  for (const w of woods) w.render();
   themeButton.textContent = t === 'dark' ? 'Light mode' : 'Dark mode';
   try { localStorage.setItem('shephrd-theme', t); } catch { /* private mode: it lasts this visit */ }
   dispatchEvent(new Event('themechange'));

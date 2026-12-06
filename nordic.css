@@ -38,8 +38,8 @@
 }
 
 /* Dark: a near-black canvas, white ink on a lower alpha ladder (the same alpha is louder on
-   black), no alternating fills. The room is dim, so the sun on the wall is a soft grey and the
-   teak sits a little in shadow; the knitting becomes the page's one light band. */
+   black), no alternating fills. The room is dim, so the sun on the wall is a soft grey; the teak
+   is oiled (deeper, with honey grain, set in nordic.js); the knitting becomes the one light band. */
 [data-theme="dark"] {
   --canvas: #0a0a0a;
   --ink: #ffffff;
@@ -264,9 +264,6 @@ svg.line .dash { stroke-dasharray: 2 5; }
 .footer-copy .meta { margin-top: 20px; font-size: 15px; color: var(--ink-3); }
 
 /* ---------- dark: the room at dusk, the light band ---------- */
-[data-theme="dark"] .plank::before,
-[data-theme="dark"] .footer-wood::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: rgb(0 0 0 / 22%); }
-[data-theme="dark"] .footer-wood::after { background: rgb(0 0 0 / 16%); }
 [data-theme="dark"] .finishes { background: none; }
 [data-theme="dark"] .knit-band { background: #ececec; color: #000000; }
 [data-theme="dark"] .agents .eyebrow { color: rgb(0 0 0 / 64%); }
