@@ -1,0 +1,238 @@
+// The Nordic variant. The same wood, as a teak slat panel on felt: the felt goes up, the slats
+// rise onto it one by one, and with scroll the panel widens until it fills the room. The sun
+// through the window moves with the scroll. The agents get a band of Norwegian knitting.
+
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const easeOutExpo = (t) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
+const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// One polygon made of several rectangles; the path walks back over the same anchor points,
+// so the joins enclose no area
+function slatsPolygon(rects) {
+  const pts = [];
+  for (const [l, t, r, b] of rects) pts.push([l, t], [r, t], [r, b], [l, b], [l, t]);
+  for (let i = rects.length - 2; i >= 0; i--) pts.push([rects[i][0], rects[i][1]]);
+  return `polygon(${pts.map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join(',')})`;
+}
+
+// Slats inside a box, all rising from the bottom; q[i] is how much of slat i shows
+function slatRects(box, q, gap) {
+  const [L, T, R, B] = box;
+  const w = (R - L - gap * (q.length - 1)) / q.length;
+  return q.map((p, i) => {
+    const l = L + i * (w + gap);
+    return [l, B - (B - T) * p, l + w, B];
+  });
+}
+
+/* ---------------- hero ---------------- */
+const hero = document.getElementById('hero');
+const stage = document.getElementById('stage');
+const plank = document.getElementById('plank');
+const felt = document.getElementById('felt');
+const copy = document.querySelector('.copy');
+const spec = document.getElementById('spec');
+const card = document.getElementById('plank-card');
+const hint = document.getElementById('scroll-hint');
+const plankHint = document.getElementById('plank-hint');
+const nav = document.querySelector('.nav');
+const heroWood = new Wood(document.getElementById('wood-hero'), { seed: 0.4 });
+heroWood.start();
+const woods = [heroWood];
+const introStart = performance.now() + 200;
+
+function heroBox(W, H) {
+  return W < 820
+    ? [W * 0.06, H * 0.64, W * 0.94, H * 0.955]
+    : [W * 0.575, H * 0.13, W * 0.915, H * 0.87];
+}
+
+function renderHero(now) {
+  const W = plank.clientWidth, H = plank.clientHeight;
+  const scrollable = hero.offsetHeight - innerHeight;
+  const p = clamp(-hero.getBoundingClientRect().top / scrollable);
+  const e = easeInOut(clamp(p / 0.62));
+  const t = reduceMotion ? 10 : (now - introStart) / 1000;
+
+  const box = heroBox(W, H).map((v, i) => lerp(v, [0, 0, W, H][i], e));
+  // The felt goes up first
+  const f = easeOutExpo(clamp(t / 0.9));
+  felt.style.left = `${box[0]}px`;
+  felt.style.width = `${box[2] - box[0]}px`;
+  felt.style.top = `${lerp(box[3], box[1], f)}px`;
+  felt.style.height = `${(box[3] - box[1]) * f}px`;
+  // then the slats rise onto it, one after another
+  const n = W < 820 ? 7 : 9;
+  const q = Array.from({ length: n }, (_, i) =>
+    Math.max(easeOutExpo(clamp((t - 0.45 - i * 0.075) / 1.3)), clamp(e * 4)));
+  const gap = lerp(W < 820 ? 6 : 9, 0, clamp(e * 1.4));
+  plank.style.clipPath = slatsPolygon(slatRects(box, q, gap));
+
+  const show = (from, len) => easeOutExpo(clamp((t - from) / len));
+  // Faded text must not sit over the wood catching the pointer
+  const copyOpacity = show(0.3, 0.9) * (1 - clamp(e * 2.2));
+  copy.style.opacity = copyOpacity.toFixed(3);
+  copy.style.pointerEvents = copyOpacity < 0.5 ? 'none' : '';
+  copy.style.visibility = copyOpacity === 0 && t > 1 ? 'hidden' : '';
+  copy.style.transform = `translate(${-e * 90}px, ${W < 820 ? 0 : '-50%'}) translateY(${(1 - show(0.3, 0.9)) * 18}px)`;
+  const specOpacity = show(0.9, 0.9) * (1 - clamp(e * 3));
+  spec.style.opacity = specOpacity.toFixed(3);
+  spec.style.visibility = specOpacity === 0 && t > 1.5 ? 'hidden' : '';
+
+  const c = clamp((e - 0.72) / 0.25);
+  card.style.opacity = c.toFixed(3);
+  card.style.transform = `translate(-50%, -50%) scale(${lerp(0.95, 1, easeOutExpo(c))})`;
+  hint.style.opacity = (show(1.2, 0.8) * (1 - clamp(e * 5))).toFixed(3);
+  plankHint.style.left = `${box[0]}px`;
+  plankHint.style.top = `${box[3] + 16}px`;
+  plankHint.style.opacity = (clamp((t - 2.6) / 0.8) * (1 - clamp(e * 5))).toFixed(3);
+  stage.style.setProperty('--sun', p.toFixed(4));
+  nav.classList.toggle('on-wood', e > 0.9 && p < 0.999);
+  nav.classList.toggle('solid', p >= 0.999);
+
+  if (hero.getBoundingClientRect().bottom < 0) heroWood.stop(); else heroWood.start();
+  requestAnimationFrame(renderHero);
+}
+requestAnimationFrame(renderHero);
+
+// Once the slats are in, an invisible hand passes over the panel: it is alive
+if (!reduceMotion) {
+  setTimeout(() => {
+    const W = plank.clientWidth, H = plank.clientHeight;
+    const [L, T, R, B] = heroBox(W, H).map((v, i) => v / (i % 2 ? H : W));
+    const x = (k) => L + (R - L) * k, y = (k) => T + (B - T) * k;
+    heroWood.gesture([[x(0.5), y(0.1)], [x(0.25), y(0.32)], [x(0.75), y(0.55)], [x(0.4), y(0.76)], [x(0.55), y(0.93)]], 2100);
+  }, 1900);
+}
+
+/* ---------------- the footer slab, revealed in slats from the middle out ---------------- */
+document.querySelectorAll('.reveal').forEach((el, k) => {
+  const wood = new Wood(el.querySelector('canvas'), { seed: 2.1 + k * 1.7 });
+  woods.push(wood);
+  const n = 11;
+  let shownAt = null;
+  const frame = (now) => {
+    const W = el.clientWidth, H = el.clientHeight;
+    const t = reduceMotion ? 10 : (now - shownAt) / 1000;
+    const q = Array.from({ length: n }, (_, i) => easeOutExpo(clamp((t - Math.abs(i - (n - 1) / 2) * 0.07) / 1.1)));
+    const gap = lerp(6, 0, clamp((t - 0.9) / 0.6));
+    el.style.clipPath = slatsPolygon(slatRects([0, 0, W, H], q, gap));
+    if (t < 2) requestAnimationFrame(frame);
+    else el.style.clipPath = 'none';
+  };
+  new IntersectionObserver(([entry]) => {
+    if (entry.isIntersecting) {
+      wood.start();
+      if (shownAt === null) { shownAt = performance.now(); requestAnimationFrame(frame); }
+    } else {
+      wood.stop();
+    }
+  }, { threshold: 0.2 }).observe(el.parentElement);  // the element itself is clipped away
+});
+
+/* ---------------- knitting ---------------- */
+// Rows of a Norwegian sweater: a teak stripe, a zigzag, a row of eight-petalled Selbu stars
+// with small crosses between them, the zigzag again, the stripe again. One repeat is TILE
+// stitches wide; each stitch is a V of two slanted legs, every one a little different.
+const knit = document.getElementById('knit');
+const TILE = 20, STITCH_W = 10, STITCH_H = 8;
+const YARN = { M: [45, 42, 39], P: [239, 228, 207], A: [140, 68, 20] };
+
+function star(x, y, s = 4) {          // cells of a Selbu star centred at 0,0
+  const ax = Math.abs(x), ay = Math.abs(y);
+  return (ax >= 1 && ax <= s && ay > ax && ay <= ax + s) || (ay >= 1 && ay <= s && ax > ay && ax <= ay + s);
+}
+
+function knitRows() {
+  const zig = (k) => (x) => ((x % 4) + 4) % 4 === k || (k === 1 && x % 4 === 3);
+  const rows = [
+    () => 'M', () => 'A', () => 'M',
+    (x) => (zig(0)(x) ? 'P' : 'M'), (x) => (zig(1)(x) ? 'P' : 'M'), (x) => (zig(2)(x) ? 'P' : 'M'),
+    () => 'M',
+  ];
+  for (let y = 8; y >= -8; y--) {
+    rows.push((x) => {
+      const cx = x - 10;                         // the star, in the middle of the repeat
+      if (star(cx, y)) return 'P';
+      const dx = Math.min(x, TILE - x);          // the cross, at the seam between two stars
+      return (dx === 0 && Math.abs(y) <= 1) || (dx === 1 && y === 0) ? 'P' : 'M';
+    });
+  }
+  rows.push(() => 'M',
+    (x) => (zig(2)(x) ? 'P' : 'M'), (x) => (zig(1)(x) ? 'P' : 'M'), (x) => (zig(0)(x) ? 'P' : 'M'),
+    () => 'M', () => 'A', () => 'M');
+  return rows;
+}
+
+function knitTile(dpr) {
+  const rows = knitRows();
+  const reps = 3;                                 // three repeats, so the variation does not show a period
+  const w = TILE * reps * STITCH_W, h = rows.length * STITCH_H;
+  const c = document.createElement('canvas');
+  c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+  const g = c.getContext('2d');
+  g.scale(dpr, dpr);
+  g.fillStyle = 'rgb(28, 26, 24)';
+  g.fillRect(0, 0, w, h);
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  rows.forEach((row, r) => {
+    for (let x = 0; x < TILE * reps; x++) {
+      const base = YARN[row(x % TILE)];
+      const cx = x * STITCH_W + STITCH_W / 2, cy = r * STITCH_H + STITCH_H / 2;
+      for (const s of [-1, 1]) {
+        const k = 0.9 + rnd() * 0.16;
+        g.fillStyle = `rgb(${base.map((v) => Math.min(255, Math.round(v * k))).join(',')})`;
+        g.beginPath();
+        g.ellipse(cx + s * STITCH_W * 0.22, cy, STITCH_W * 0.25, STITCH_H * 0.66, s * 0.52, 0, Math.PI * 2);
+        g.fill();
+        // a little light on the top of each leg
+        g.fillStyle = 'rgba(255, 255, 255, 0.07)';
+        g.beginPath();
+        g.ellipse(cx + s * STITCH_W * 0.25, cy - STITCH_H * 0.18, STITCH_W * 0.12, STITCH_H * 0.3, s * 0.52, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+  });
+  return { canvas: c, w, h };
+}
+
+if (knit) {
+  let tile = null, dprUsed = 0, queued = false;
+  const draw = () => {
+    queued = false;
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    if (!tile || dpr !== dprUsed) { tile = knitTile(dpr); dprUsed = dpr; }
+    const w = knit.clientWidth;
+    knit.style.height = `${tile.h}px`;
+    if (knit.width !== Math.round(w * dpr)) { knit.width = Math.round(w * dpr); knit.height = Math.round(tile.h * dpr); }
+    const g = knit.getContext('2d');
+    // The knitting moves sideways with the scroll, slowly
+    const shift = ((scrollY * 0.25) % tile.w) * dpr;
+    for (let x = -shift; x < knit.width; x += tile.canvas.width) g.drawImage(tile.canvas, Math.round(x), 0);
+  };
+  const queue = () => { if (!queued) { queued = true; requestAnimationFrame(draw); } };
+  let visible = false;
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) queue(); }).observe(knit);
+  addEventListener('scroll', () => { if (visible && !reduceMotion) queue(); }, { passive: true });
+  addEventListener('resize', queue);
+  queue();
+}
+
+/* ---------------- scrolling moves the grain a little, and back ---------------- */
+const onScroll = () => { for (const w of woods) w.z = scrollY * Wood.SCROLL; };
+addEventListener('scroll', onScroll, { passive: true });
+onScroll();
+
+/* ---------------- copy buttons ---------------- */
+document.querySelectorAll('[data-copy]').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(btn.dataset.copy); } catch { return; }
+    const hintEl = btn.querySelector('.copy-hint') || btn;
+    const before = hintEl.textContent;
+    hintEl.textContent = 'copied';
+    setTimeout(() => { hintEl.textContent = before; }, 1400);
+  });
+});

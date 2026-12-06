@@ -11,6 +11,12 @@ back. The ASCII art lives in the "how it works" diagram.
 
 Open `index.html` in a browser; no build step.
 
+`nordic.html` is a Scandinavian variant on the same wood: a light room where the hero plank is a
+teak slat panel on felt, with afternoon sun through a window falling on the wall and the wood;
+how it works as flat-pack assembly instructions (the agents are the sheep in the parts list); the
+agents on a band of Norwegian knitting (Selbu stars); the platforms as three finishes.
+
 - `wood.js`: the grain, the brush field and the shading (WebGL2). Tunables at the end (`Wood.UNIT`, `Wood.BRUSH`, `Wood.GROWTH`, `Wood.FLOW`…).
 - `main.js`: the slat reveals and the scroll-driven hero.
 - `ascii.js`: the animated ASCII diagram.
+- `nordic.html`, `nordic.css`, `nordic.js`: the Scandinavian variant (it shares `wood.js` and `ascii.js`).
