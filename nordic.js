@@ -193,43 +193,96 @@ function knitRows() {
   return rows;
 }
 
+// A stable random number per stitch leg, so a stitch redrawn later looks exactly the same
+const hash = (x, y, s) => {
+  let h = (x * 374761393 + y * 668265263 + s * 2147483647) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+};
+
+// One stitch: two slanted legs (a V), each with a little light on top.
+// dx, dy and turn displace it when the pointer ruffles the wool.
+function stitch(g, x, r, colour, dx = 0, dy = 0, turn = 0, hx = x) {
+  const cx = x * STITCH_W + STITCH_W / 2 + dx, cy = r * STITCH_H + STITCH_H / 2 + dy;
+  for (const s of [-1, 1]) {
+    const k = 0.9 + hash(hx, r, s) * 0.16, a = s * 0.52 + turn * (s > 0 ? 1 : 0.7);
+    g.fillStyle = `rgb(${colour.map((v) => Math.min(255, Math.round(v * k))).join(',')})`;
+    g.beginPath();
+    g.ellipse(cx + s * STITCH_W * 0.22, cy, STITCH_W * 0.25, STITCH_H * 0.66, a, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = 'rgba(255, 255, 255, 0.07)';
+    g.beginPath();
+    g.ellipse(cx + s * STITCH_W * 0.25, cy - STITCH_H * 0.18, STITCH_W * 0.12, STITCH_H * 0.3, a, 0, Math.PI * 2);
+    g.fill();
+  }
+}
+
+const KNIT_REPS = 3;                              // three repeats, so the variation does not show a period
+const knitRowsCache = { rows: null };
+const knitColour = (x, r) => {
+  const rows = knitRowsCache.rows || (knitRowsCache.rows = knitRows());
+  return YARNS[theme()][rows[r]((x % TILE + TILE) % TILE)];
+};
+
 function knitTile(dpr) {
   const YARN = YARNS[theme()];
-  const rows = knitRows();
-  const reps = 3;                                 // three repeats, so the variation does not show a period
-  const w = TILE * reps * STITCH_W, h = rows.length * STITCH_H;
+  const rows = knitRowsCache.rows || (knitRowsCache.rows = knitRows());
+  const w = TILE * KNIT_REPS * STITCH_W, h = rows.length * STITCH_H;
   const c = document.createElement('canvas');
   c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
   const g = c.getContext('2d');
   g.scale(dpr, dpr);
   g.fillStyle = YARN.gap;
   g.fillRect(0, 0, w, h);
-  let seed = 7;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   rows.forEach((row, r) => {
-    for (let x = 0; x < TILE * reps; x++) {
-      const base = YARN[row(x % TILE)];
-      const cx = x * STITCH_W + STITCH_W / 2, cy = r * STITCH_H + STITCH_H / 2;
-      for (const s of [-1, 1]) {
-        const k = 0.9 + rnd() * 0.16;
-        g.fillStyle = `rgb(${base.map((v) => Math.min(255, Math.round(v * k))).join(',')})`;
-        g.beginPath();
-        g.ellipse(cx + s * STITCH_W * 0.22, cy, STITCH_W * 0.25, STITCH_H * 0.66, s * 0.52, 0, Math.PI * 2);
-        g.fill();
-        // a little light on the top of each leg
-        g.fillStyle = 'rgba(255, 255, 255, 0.07)';
-        g.beginPath();
-        g.ellipse(cx + s * STITCH_W * 0.25, cy - STITCH_H * 0.18, STITCH_W * 0.12, STITCH_H * 0.3, s * 0.52, 0, Math.PI * 2);
-        g.fill();
-      }
-    }
+    for (let x = 0; x < TILE * KNIT_REPS; x++) stitch(g, x, r, YARN[row(x % TILE)]);
   });
-  return { canvas: c, w, h };
+  return { canvas: c, w, h, rows: rows.length };
 }
 
 if (knit) {
   let tile = null, dprUsed = 0, queued = false;
-  const draw = () => {
+  // Where the pointer has been lately: the wool there is ruffled, and settles again
+  const trail = [];
+  const RUFFLE_RADIUS = 46, RUFFLE_LIFE = 900;
+  let shiftCss = 0;
+
+  const ruffle = (g, dpr, now) => {
+    while (trail.length && now - trail[0].t > RUFFLE_LIFE) trail.shift();
+    if (!trail.length) return false;
+    const cols = TILE * KNIT_REPS;
+    // The box of stitches the trail can reach, plus one stitch, since legs overlap their neighbours
+    let x0 = Infinity, x1 = -Infinity;
+    for (const p of trail) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); }
+    x0 -= RUFFLE_RADIUS + STITCH_W; x1 += RUFFLE_RADIUS + STITCH_W;
+    const c0 = Math.floor((x0 + shiftCss) / STITCH_W) - 1, c1 = Math.ceil((x1 + shiftCss) / STITCH_W) + 1;
+    g.save();
+    g.scale(dpr, dpr);
+    g.beginPath(); g.rect(x0, 0, x1 - x0, tile.h); g.clip();
+    g.fillStyle = YARNS[theme()].gap;
+    g.fillRect(x0, 0, x1 - x0, tile.h);
+    g.translate(-shiftCss, 0);
+    for (let r = 0; r < tile.rows; r++) {
+      const cy = r * STITCH_H + STITCH_H / 2;
+      for (let c = c0; c <= c1; c++) {
+        const cx = c * STITCH_W + STITCH_W / 2 - shiftCss;
+        let e = 0;
+        for (const p of trail) {
+          const d = Math.hypot(cx - p.x, cy - p.y);
+          if (d < RUFFLE_RADIUS) e = Math.max(e, (1 - d / RUFFLE_RADIUS) ** 2 * (1 - (now - p.t) / RUFFLE_LIFE));
+        }
+        const xm = ((c % cols) + cols) % cols;
+        if (e < 0.01) { stitch(g, c, r, knitColour(xm, r), 0, 0, 0, xm); continue; }
+        const ph = hash(xm, r, 3) * 6.283, w = now / 1000 * 22;
+        stitch(g, c, r, knitColour(xm, r),
+          Math.sin(ph + w) * 2.6 * e, Math.cos(ph * 1.7 + w * 0.8) * 1.8 * e, Math.sin(ph * 2.3 + w * 1.3) * 0.45 * e, xm);
+      }
+    }
+    g.restore();
+    return true;
+  };
+
+  const draw = (now = performance.now()) => {
     queued = false;
     const dpr = Math.min(devicePixelRatio || 1, 2);
     const key = `${dpr} ${theme()}`;
@@ -239,16 +292,54 @@ if (knit) {
     if (knit.width !== Math.round(w * dpr)) { knit.width = Math.round(w * dpr); knit.height = Math.round(tile.h * dpr); }
     const g = knit.getContext('2d');
     // The knitting moves sideways with the scroll, slowly
-    const shift = ((scrollY * 0.25) % tile.w) * dpr;
-    for (let x = -shift; x < knit.width; x += tile.canvas.width) g.drawImage(tile.canvas, Math.round(x), 0);
+    shiftCss = reduceMotion ? 0 : (scrollY * 0.25) % tile.w;
+    const shift = Math.round(shiftCss * dpr);
+    for (let x = -shift; x < knit.width; x += tile.canvas.width) g.drawImage(tile.canvas, x, 0);
+    shiftCss = shift / dpr;
+    if (ruffle(g, dpr, now)) queue();
   };
   const queue = () => { if (!queued) { queued = true; requestAnimationFrame(draw); } };
   let visible = false;
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) queue(); }).observe(knit);
   addEventListener('scroll', () => { if (visible && !reduceMotion) queue(); }, { passive: true });
   addEventListener('resize', queue);
-  addEventListener('themechange', queue);
+  addEventListener('themechange', () => { tile = null; queue(); });
+  if (!reduceMotion) {
+    knit.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch') return;   // a finger scrolling past should not ruffle it
+      const box = knit.getBoundingClientRect();
+      trail.push({ x: e.clientX - box.left, y: e.clientY - box.top, t: performance.now() });
+      if (trail.length > 24) trail.shift();
+      queue();
+    });
+  }
   queue();
+}
+
+/* ---------------- the name at the end, typed ---------------- */
+const typed = document.querySelector('.footer-copy .big');
+if (typed && !reduceMotion) {
+  const word = typed.textContent;
+  // Every letter keeps its place while hidden, so nothing moves as they appear
+  typed.innerHTML = [...word].map((ch) => `<span class="key">${ch}</span>`).join('') + '<span class="caret"></span>';
+  typed.setAttribute('aria-label', word);
+  const keys = typed.querySelectorAll('.key'), caret = typed.querySelector('.caret');
+  const place = (n) => (n ? keys[n - 1].after(caret) : typed.prepend(caret));
+  place(0);
+  const io = new IntersectionObserver(([e]) => {
+    if (!e.isIntersecting) return;
+    io.disconnect();
+    let n = 0;
+    const next = () => {
+      keys[n].classList.add('on');
+      place(++n);
+      // A person types unevenly: a little faster in the middle of the word
+      if (n < keys.length) setTimeout(next, 70 + Math.random() * 110 + (n === 1 ? 120 : 0));
+      else setTimeout(() => caret.classList.add('done'), 2600);
+    };
+    setTimeout(next, 500);
+  }, { threshold: 0.6 });
+  io.observe(typed);
 }
 
 /* ---------------- scrolling moves the grain a little, and back ---------------- */
