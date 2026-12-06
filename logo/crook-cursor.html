@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Shephrd logo: crook cursor</title>
+<link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  body{margin:0;background:#fff;font:15px "Albert Sans",sans-serif;color:#000}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding:32px}
+  .card{background:#f4f4f4;border-radius:12px;padding:22px 24px 18px}
+  .row{display:flex;align-items:center;gap:18px;height:132px}
+  .sizes{display:flex;align-items:end;gap:14px;margin-top:6px;padding:12px 14px;border-radius:8px;background:#fff;color:#000;--teak:#8c4414;--tile:#fff;--ink:#000}
+  .sizes.dark{background:#0a0a0a;color:#fff;--teak:#c87a3e;--tile:#1a1a1a;--ink:#fff}
+  .row{--teak:#8c4414;--tile:#fff;--ink:#000}
+  .word{font-weight:600;font-size:34px;letter-spacing:-.03em}
+  .label{margin:12px 0 0;color:rgb(0 0 0/56%)} .label b{color:#000;font-weight:600}
+  .lock{display:flex;align-items:center;gap:10px}
+  .lock .word{font-size:30px}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <!-- Prompt chevron, shared -->
+  <path id="chev" d="M18 30l18 16-18 16" fill="none" stroke="var(--ink)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- 1: D refined: crook as a thick cursor, hook a full half circle -->
+  <symbol id="D1" viewBox="0 0 96 96"><rect width="96" height="96" rx="22" fill="var(--tile)"/><use href="#chev"/>
+    <path d="M50 72V36a11 11 0 0 1 22 0v9" fill="none" stroke="var(--teak)" stroke-width="10" stroke-linecap="round"/></symbol>
+  <!-- 2: the hook ends in the small outward flick of a real crook -->
+  <symbol id="D2" viewBox="0 0 96 96"><rect width="96" height="96" rx="22" fill="var(--tile)"/><use href="#chev"/>
+    <path d="M50 72V36a11 11 0 0 1 22 0v6a5 5 0 0 0 5 5" fill="none" stroke="var(--teak)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <!-- 3: the staff drops below the chevron, like a cursor sitting on the line -->
+  <symbol id="D3" viewBox="0 0 96 96"><rect width="96" height="96" rx="22" fill="var(--tile)"/>
+    <path d="M16 26l18 16-18 16" fill="none" stroke="var(--ink)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M48 78V34a11 11 0 0 1 22 0v9" fill="none" stroke="var(--teak)" stroke-width="10" stroke-linecap="round"/></symbol>
+  <!-- 4: F + D: no tile, the mark alone -->
+  <symbol id="F1" viewBox="0 0 96 96">
+    <path d="M10 28l20 18-20 18" fill="none" stroke="var(--ink)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M48 80V32a14 14 0 0 1 28 0v10" fill="none" stroke="var(--teak)" stroke-width="11" stroke-linecap="round"/></symbol>
+  <!-- 5: no tile, with the flick -->
+  <symbol id="F2" viewBox="0 0 96 96">
+    <path d="M10 28l20 18-20 18" fill="none" stroke="var(--ink)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M48 80V32a14 14 0 0 1 28 0v6a6 6 0 0 0 6 6" fill="none" stroke="var(--teak)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</defs></svg>
+<div class="grid" id="grid"></div>
+<script>
+const items = [
+  ['D1', 'D afinada', 'Gancho de medio círculo y el mismo grosor que el >: más equilibrada.'],
+  ['D2', 'Con remate', 'El gancho termina en la pequeña vuelta hacia afuera de un cayado real.'],
+  ['D3', 'Cursor en la línea', 'El bastón baja más que el >, como un cursor apoyado en la línea.'],
+  ['F1', 'Sin fondo', 'D sin baldosa, más grande. La teca se aclara sola en modo oscuro.'],
+  ['F2', 'Sin fondo, con remate', 'F1 con la vuelta del cayado.'],
+  ['LOCK', 'Firma', 'F1 junto al nombre, como iría en la web y el README.'],
+];
+const grid = document.getElementById('grid');
+const use = (id, s) => `<svg width="${s}" height="${s}"><use href="#${id}"/></svg>`;
+for (const [id, name, note] of items) {
+  const sym = id === 'LOCK' ? 'F1' : id;
+  const head = id === 'LOCK'
+    ? `<div class="lock">${use('F1', 56)}<span class="word">shephrd</span></div>`
+    : `${use(sym, 96)}<span class="word">shephrd</span>`;
+  const sizes = id === 'LOCK'
+    ? (dark) => `<div class="sizes ${dark}"><div class="lock">${use('F1', 40)}<span class="word" style="font-size:22px">shephrd</span></div><div class="lock">${use('F1', 22)}<span class="word" style="font-size:14px">shephrd</span></div></div>`
+    : (dark) => `<div class="sizes ${dark}">${use(sym, 64)}${use(sym, 32)}${use(sym, 16)}</div>`;
+  grid.insertAdjacentHTML('beforeend', `<div class="card"><div class="row">${head}</div>${sizes('')}${sizes('dark')}
+    <p class="label"><b>${id === 'LOCK' ? '6' : items.findIndex(i => i[0] === id) + 1} · ${name}.</b> ${note}</p></div>`);
+}
+</script></body></html>
