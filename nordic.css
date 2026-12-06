@@ -132,23 +132,18 @@ h3 { margin: 0; }
 /* A small bird lands on the sill now and then: only its shadow, blurred like the panes.
    It is painted in the colour of no light: the room on the wall, neutral grey on the wood. */
 .bird { position: absolute; left: 14%; bottom: calc(66.67% + 2px); width: 30%; aspect-ratio: 100 / 70; opacity: 0;
-  color: var(--room); animation: bird-visit 34s 1s infinite; }
+  color: var(--room); animation: bird-visit 3s 1s ease-out forwards; }
 .sun-wood .bird { color: #808080; }
 .bird svg { display: block; width: 100%; height: 100%; fill: currentColor; stroke: currentColor; overflow: visible; }
 .bird-body { transform-box: fill-box; transform-origin: 50% 100%; animation: bird-perch 7s infinite ease-in-out; }
 .bird-head { transform-box: fill-box; transform-origin: 80% 80%; animation: bird-peck 7s infinite ease-in-out; }
 .bird-tail { transform-box: fill-box; transform-origin: 0% 50%; animation: bird-tail 3.5s infinite ease-in-out; }
-/* It perches on the crossbar under the top panes. In from the top right, a while there, then off to the top left */
+/* It flies in from the top right once, and stays on the crossbar under the top panes */
 @keyframes bird-visit {
   0% { opacity: 0; transform: translate(320%, -420%) scale(0.7) rotate(12deg); }
-  2% { opacity: 1; }
-  7% { transform: translate(40%, -60%) scale(0.95) rotate(4deg); }
-  9% { transform: translate(0, 0); opacity: 1; }
-  52% { transform: translate(0, 0); opacity: 1; }
-  54% { transform: translate(-30%, -50%) rotate(-6deg); }
-  60% { opacity: 1; }
-  62% { opacity: 0; transform: translate(-380%, -460%) scale(0.75) rotate(-14deg); }
-  100% { opacity: 0; transform: translate(-380%, -460%) scale(0.75); }
+  20% { opacity: 1; }
+  80% { transform: translate(40%, -60%) scale(0.95) rotate(4deg); }
+  100% { opacity: 1; transform: none; }
 }
 /* On the bar: it only shifts its weight a little */
 @keyframes bird-perch {
