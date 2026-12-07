@@ -129,22 +129,55 @@ h3 { margin: 0; }
 .sun-wall { z-index: 0; opacity: var(--sun-wall); }
 .sun-wood { z-index: 1; mix-blend-mode: soft-light; }
 
-/* A small bird lands on the sill now and then: only its shadow, blurred like the panes.
-   It is painted in the colour of no light: the room on the wall, neutral grey on the wood. */
+/* A small bird lands on the window bar: only its shadow, blurred like the panes.
+   It is painted in the colour of no light: the room on the wall, neutral grey on the wood.
+   It glides in flapping, legs tucked; flares nose up, brakes with its wings, puts its legs
+   down, touches down with a little give, folds its wings and stays. */
 .bird { position: absolute; left: 14%; bottom: calc(66.67% + 2px); width: 30%; aspect-ratio: 100 / 70; opacity: 0;
-  color: var(--room); animation: bird-visit 3s 1s ease-out forwards; }
+  color: var(--room); animation: bird-arrive 3.4s 0.8s both; }
 .sun-wood .bird { color: #808080; }
 .bird svg { display: block; width: 100%; height: 100%; fill: currentColor; stroke: currentColor; overflow: visible; }
-.bird-body { transform-box: fill-box; transform-origin: 50% 100%; animation: bird-perch 7s infinite ease-in-out; }
-.bird-head { transform-box: fill-box; transform-origin: 80% 80%; animation: bird-peck 7s infinite ease-in-out; }
-.bird-tail { transform-box: fill-box; transform-origin: 0% 50%; animation: bird-tail 3.5s infinite ease-in-out; }
-/* It flies in from the top right once, and stays on the crossbar under the top panes */
-@keyframes bird-visit {
-  0% { opacity: 0; transform: translate(320%, -420%) scale(0.7) rotate(12deg); }
-  20% { opacity: 1; }
-  80% { transform: translate(40%, -60%) scale(0.95) rotate(4deg); }
+.bird-land, .bird-body, .bird-head, .bird-tail, .bird-legs, .bird-wing-fold, .bird-wing { transform-box: fill-box; }
+.bird-land { transform-origin: 50% 100%; animation: bird-touchdown 3.4s 0.8s both; }
+.bird-legs { transform-origin: 50% 0; animation: bird-legs 3.4s 0.8s both; }
+.bird-wing-fold { transform-origin: 30% 100%; animation: bird-fold 3.4s 0.8s both; }
+.bird-wing { transform-origin: 30% 100%; animation: bird-flap 3.4s 0.8s both; }
+/* Once it has landed: small moves of the head, the weight, the tail */
+.bird-body { transform-origin: 50% 100%; animation: bird-perch 7s 4.6s infinite ease-in-out; }
+.bird-head { transform-origin: 80% 80%; animation: bird-peck 7s 4.6s infinite ease-in-out; }
+.bird-tail { transform-origin: 0% 50%; animation: bird-tail 3.5s 4.6s infinite ease-in-out; }
+
+/* The flight: a falling arc that slows down, the pitch changing along it */
+@keyframes bird-arrive {
+  0% { opacity: 0; transform: translate(330%, -400%) rotate(-10deg) scale(0.78); animation-timing-function: linear; }
+  8% { opacity: 1; }
+  45% { transform: translate(120%, -150%) rotate(-6deg) scale(0.9); animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  70% { transform: translate(26%, -34%) rotate(12deg) scale(0.97); animation-timing-function: ease-out; }
+  82% { transform: translate(4%, -6%) rotate(9deg); animation-timing-function: ease-in; }
+  88% { opacity: 1; transform: translate(0, 0) rotate(-4deg); animation-timing-function: ease-out; }
+  94% { transform: rotate(1.5deg); }
   100% { opacity: 1; transform: none; }
 }
+/* The give of the legs as it touches down */
+@keyframes bird-touchdown {
+  0%, 87% { transform: none; }
+  90% { transform: scale(1.04, 0.9); }
+  95% { transform: scale(0.98, 1.03); }
+  100% { transform: none; }
+}
+/* Legs tucked in flight, put down for the landing */
+@keyframes bird-legs { 0%, 66% { transform: scaleY(0); } 80%, 100% { transform: scaleY(1); } }
+/* Fast beats, a glide, slower braking beats in the flare, then folded */
+@keyframes bird-flap {
+  0% { transform: scaleY(1); } 4% { transform: scaleY(-0.7); } 8% { transform: scaleY(1); }
+  12% { transform: scaleY(-0.7); } 16% { transform: scaleY(1); } 20% { transform: scaleY(-0.7); }
+  24% { transform: scaleY(0.9); }
+  44% { transform: scaleY(0.75); }
+  52% { transform: scaleY(-0.5); } 60% { transform: scaleY(1.1); } 68% { transform: scaleY(-0.6); }
+  76% { transform: scaleY(1.1); } 84% { transform: scaleY(-0.3); }
+  90%, 100% { transform: scaleY(0.4); }
+}
+@keyframes bird-fold { 0%, 86% { transform: none; opacity: 1; } 96%, 100% { transform: scale(0.4, 0.2); opacity: 0; } }
 /* On the bar: it only shifts its weight a little */
 @keyframes bird-perch {
   0%, 40%, 48%, 100% { transform: none; }
