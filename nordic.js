@@ -374,3 +374,45 @@ document.querySelectorAll('[data-copy]').forEach((btn) => {
     setTimeout(() => { hintEl.textContent = before; }, 1400);
   });
 });
+
+/* ---------------- See it: two recordings of one session, kept in step ---------------- */
+{
+  const phone = document.getElementById('demo-phone');
+  const herdr = document.getElementById('demo-herdr');
+  const steps = [...document.querySelectorAll('#demo-steps li')];
+  const button = document.getElementById('demo-play');
+  const title = document.getElementById('demo-term-title');
+  if (phone && herdr) {
+    const marks = steps.map((li) => Number(li.dataset.at));
+    let wanted = !reduceMotion;          // playing, unless the person paused it
+    let visible = false;
+    const both = [phone, herdr];
+    const apply = () => {
+      const play = wanted && visible;
+      for (const v of both) {
+        if (play) { if (v.preload === 'none') v.preload = 'auto'; v.play().catch(() => {}); } else v.pause();
+      }
+      button.classList.toggle('paused', !wanted);
+      button.setAttribute('aria-label', wanted ? 'Pause' : 'Play');
+    };
+    new IntersectionObserver(([e]) => { visible = e.isIntersecting; apply(); }, { threshold: 0.35 })
+      .observe(document.getElementById('demo-stage'));
+    button.addEventListener('click', () => { wanted = !wanted; apply(); });
+    const seek = (t) => { for (const v of both) v.currentTime = t; };
+    steps.forEach((li, i) => li.addEventListener('click', () => { seek(marks[i] + 0.01); wanted = true; apply(); }));
+    // Both loop; the terminal follows the phone if it drifts
+    phone.loop = herdr.loop = true;
+    phone.addEventListener('timeupdate', () => {
+      const t = phone.currentTime;
+      if (Math.abs(herdr.currentTime - t) > 0.2 && !herdr.seeking) herdr.currentTime = t;
+      const end = phone.duration || 60;
+      steps.forEach((li, i) => {
+        const a = marks[i], b = marks[i + 1] ?? end;
+        li.style.setProperty('--p', Math.max(0, Math.min(1, (t - a) / (b - a))).toFixed(3));
+        li.classList.toggle('on', t >= a && t < b);
+      });
+      title.textContent = t < marks[2] ? 'herdr · company-backend' : 'herdr · company-frontend';
+    });
+    apply();
+  }
+}

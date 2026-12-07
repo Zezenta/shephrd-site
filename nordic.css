@@ -257,6 +257,39 @@ svg.line .track { stroke: var(--line); stroke-width: 3; }
 svg.line .bar { stroke-width: 3; }
 svg.line .dash { stroke-dasharray: 2 5; }
 
+/* See it: the phone and the terminal, one recording each, played together */
+.demo-stage { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 600px); gap: clamp(24px, 4vw, 56px); align-items: center; }
+.device { margin: 0; position: relative; }
+.device video { display: block; width: 100%; height: auto; background: #0b0b0b; }
+.phone { padding: 10px; border-radius: 46px; background: #0b0b0b;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 9%) inset, 0 0 0 2px #2a2a2a, 0 30px 60px -20px rgb(0 0 0 / 45%); }
+.phone video { border-radius: 36px; aspect-ratio: 600 / 1298; object-fit: cover; }
+.term { border-radius: 12px; overflow: hidden; background: #0b0b0b; box-shadow: 0 0 0 1px var(--line), 0 30px 60px -24px rgb(0 0 0 / 45%); }
+.term-bar { display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px; background: #181818; border-bottom: 1px solid #262626; }
+.term-bar i { width: 11px; height: 11px; border-radius: 50%; background: #3a3a3a; }
+.term-bar span { margin-left: 10px; font: 12px var(--mono); color: rgb(255 255 255 / 50%); transition: opacity 0.25s ease; }
+.term video { aspect-ratio: 952 / 1016; }
+.demo-steps { display: flex; gap: 20px; align-items: flex-start; max-width: 956px; margin-top: 40px; }
+.demo-steps ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; flex: 1; }
+.demo-steps li { position: relative; padding-top: 16px; cursor: pointer; color: var(--ink-3); transition: color 0.25s ease; }
+.demo-steps li b { display: block; font-weight: 500; color: var(--ink-2); transition: color 0.25s ease; }
+.demo-steps li span { display: block; font-size: 14px; margin-top: 2px; }
+.demo-steps li::before, .demo-steps li i { content: ""; position: absolute; left: 0; top: 0; height: 2px; border-radius: 2px; }
+.demo-steps li::before { right: 0; background: var(--line); }
+.demo-steps li i { width: calc(var(--p, 0) * 100%); background: var(--ink); }
+.demo-steps li.on b { color: var(--ink); }
+.demo-steps li:hover b { color: var(--ink); }
+.demo-steps .play { flex: none; width: 40px; height: 40px; margin-top: 4px; border-radius: 50%; border: 1px solid var(--line-strong); background: none; color: var(--ink); cursor: pointer; display: grid; place-items: center; }
+.demo-steps .play svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.demo-steps .play .i-play { display: none; fill: currentColor; }
+.demo-steps .play.paused .i-play { display: block; }
+.demo-steps .play.paused .i-pause { display: none; }
+@media (max-width: 820px) {
+  .demo-stage { grid-template-columns: minmax(0, 300px); justify-content: center; }
+  .term { display: none; }                       /* terminal text is unreadable that small */
+  .demo-steps ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 /* How it works: parts, steps, figure */
 .parts { background: var(--fill); border-radius: 12px; padding: 24px 28px 28px; margin-bottom: 96px; }
 .parts-title { font: 500 15px var(--sans); color: var(--ink-2); margin: 0 0 8px; }
