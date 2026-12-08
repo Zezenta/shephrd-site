@@ -270,8 +270,13 @@ svg.line .dash { stroke-dasharray: 2 5; }
   .clips button { padding: 9px 14px; font-size: 14px; }
   .clips .long { display: none; }
   .clips .short { display: inline; }
-  .demo-stage { --h: min(56vh, 540px); top: 40%; }
-  .term { display: none; }                       /* terminal text is unreadable that small */
+  /* A phone is too narrow for the two side by side: Herdr across the top, showing its last lines,
+     and the phone in front of it, clear of the line where prompts are typed */
+  .demo-stage { display: block; width: min(92vw, 440px); height: min(calc(100svh - 150px), 660px); top: calc(50% - 14px); }
+  .demo-stage .term { position: absolute; left: 0; right: 0; top: 0; height: 44%; }
+  .demo-stage .term video { width: 100%; height: calc(100% - 34px); object-fit: cover; object-position: left bottom; }
+  .demo-stage .phone { position: absolute; right: 3%; bottom: 0; z-index: 2; height: 64%; padding: 8px; border-radius: 34px; }
+  .demo-stage .phone video { height: 100%; width: auto; border-radius: 27px; }
 }
 
 
@@ -364,4 +369,9 @@ svg.line .dash { stroke-dasharray: 2 5; }
   h2 { margin-bottom: 40px; }
   .finish-list { grid-template-columns: 1fr; }
   /* The comparison reads one property at a time */
+}
+
+/* On a phone the bird lands and stays still: its small loops would redraw the blurred window every frame */
+@media (pointer: coarse) {
+  .bird-body, .bird-head, .bird-tail { animation: none; }
 }

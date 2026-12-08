@@ -49,12 +49,17 @@ function heroBox(W, H) {
     : [W * 0.575, H * 0.13, W * 0.915, H * 0.87];
 }
 
+let heroDrawn = '';
 function renderHero(now) {
   const W = plank.clientWidth, H = plank.clientHeight;
   const scrollable = hero.offsetHeight - innerHeight;
   const p = clamp(-hero.getBoundingClientRect().top / scrollable);
   const e = easeInOut(clamp(p / 0.62));
   const t = reduceMotion ? 10 : (now - introStart) / 1000;
+  // Once the intro is over, the hero only changes with the scroll or the size: skip still frames
+  const key = `${p.toFixed(5)} ${W} ${H} ${document.documentElement.dataset.theme}`;
+  if (t > 4.5 && key === heroDrawn) { requestAnimationFrame(renderHero); return; }
+  if (t > 4.5) heroDrawn = key;
 
   const box = heroBox(W, H).map((v, i) => lerp(v, [0, 0, W, H][i], e));
   // The felt goes up first
@@ -407,6 +412,7 @@ document.querySelectorAll('[data-copy]').forEach((btn) => {
     if (want !== playing) {
       playing = want;
       for (const v of both) {
+        if (want && !v.offsetParent) continue;   // hidden by the layout: no need to decode it
         if (want) { if (v.preload === 'none') v.preload = 'auto'; v.play().catch(() => {}); } else v.pause();
       }
     }
