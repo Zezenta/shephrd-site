@@ -34,9 +34,8 @@ const plank = document.getElementById('plank');
 const felt = document.getElementById('felt');
 const copy = document.querySelector('.copy');
 const spec = document.getElementById('spec');
-const card = document.getElementById('plank-card');
+const card = document.getElementById('demo-stage');
 const hint = document.getElementById('scroll-hint');
-const plankHint = document.getElementById('plank-hint');
 const nav = document.querySelector('.nav');
 const heroWood = new Wood(document.getElementById('wood-hero'), { seed: 0.4 });
 heroWood.start();
@@ -84,10 +83,9 @@ function renderHero(now) {
   const c = clamp((e - 0.72) / 0.25);
   card.style.opacity = c.toFixed(3);
   card.style.transform = `translate(-50%, -50%) scale(${lerp(0.95, 1, easeOutExpo(c))})`;
+  card.style.pointerEvents = c > 0.5 ? 'auto' : 'none';
+  stage.dataset.demo = c > 0.5 ? 'on' : '';
   hint.style.opacity = (show(1.2, 0.8) * (1 - clamp(e * 5))).toFixed(3);
-  plankHint.style.left = `${box[0]}px`;
-  plankHint.style.top = `${box[3] + 16}px`;
-  plankHint.style.opacity = (clamp((t - 2.6) / 0.8) * (1 - clamp(e * 5))).toFixed(3);
   stage.style.setProperty('--sun', p.toFixed(4));
   nav.classList.toggle('on-wood', e > 0.9 && p < 0.999);
   nav.classList.toggle('solid', p >= 0.999);
@@ -375,44 +373,31 @@ document.querySelectorAll('[data-copy]').forEach((btn) => {
   });
 });
 
-/* ---------------- See it: two recordings of one session, kept in step ---------------- */
+/* ---------------- On the wood: two recordings of one session, kept in step ---------------- */
 {
   const phone = document.getElementById('demo-phone');
   const herdr = document.getElementById('demo-herdr');
-  const steps = [...document.querySelectorAll('#demo-steps li')];
-  const button = document.getElementById('demo-play');
   const title = document.getElementById('demo-term-title');
-  if (phone && herdr) {
-    const marks = steps.map((li) => Number(li.dataset.at));
-    let wanted = !reduceMotion;          // playing, unless the person paused it
-    let visible = false;
+  if (phone && herdr && !reduceMotion) {
     const both = [phone, herdr];
-    const apply = () => {
-      const play = wanted && visible;
-      for (const v of both) {
-        if (play) { if (v.preload === 'none') v.preload = 'auto'; v.play().catch(() => {}); } else v.pause();
+    let playing = false;
+    // They play once the wood has filled the screen, and stop when it leaves
+    const tick = () => {
+      const want = stage.dataset.demo === 'on' && hero.getBoundingClientRect().bottom > innerHeight * 0.3;
+      if (want !== playing) {
+        playing = want;
+        for (const v of both) {
+          if (want) { if (v.preload === 'none') v.preload = 'auto'; v.play().catch(() => {}); } else v.pause();
+        }
       }
-      button.classList.toggle('paused', !wanted);
-      button.setAttribute('aria-label', wanted ? 'Pause' : 'Play');
+      requestAnimationFrame(tick);
     };
-    new IntersectionObserver(([e]) => { visible = e.isIntersecting; apply(); }, { threshold: 0.35 })
-      .observe(document.getElementById('demo-stage'));
-    button.addEventListener('click', () => { wanted = !wanted; apply(); });
-    const seek = (t) => { for (const v of both) v.currentTime = t; };
-    steps.forEach((li, i) => li.addEventListener('click', () => { seek(marks[i] + 0.01); wanted = true; apply(); }));
-    // Both loop; the terminal follows the phone if it drifts
+    requestAnimationFrame(tick);
     phone.loop = herdr.loop = true;
     phone.addEventListener('timeupdate', () => {
       const t = phone.currentTime;
       if (Math.abs(herdr.currentTime - t) > 0.2 && !herdr.seeking) herdr.currentTime = t;
-      const end = phone.duration || 60;
-      steps.forEach((li, i) => {
-        const a = marks[i], b = marks[i + 1] ?? end;
-        li.style.setProperty('--p', Math.max(0, Math.min(1, (t - a) / (b - a))).toFixed(3));
-        li.classList.toggle('on', t >= a && t < b);
-      });
-      title.textContent = t < marks[2] ? 'herdr · company-backend' : 'herdr · company-frontend';
+      title.textContent = t < 31.8 ? 'herdr · company-backend' : 'herdr · company-frontend';
     });
-    apply();
   }
 }
