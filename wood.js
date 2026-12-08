@@ -140,10 +140,12 @@ void main() {
   o = vec4(cream, vein, h, band * 0.6 + 0.5);
 }`,
 
-  // Colour, a little relief from a fixed light (no shine) and a little film grain
+  // Colour, a little relief from a fixed light and a little film grain. Where the fibres are
+  // still moving to follow the pointer, the oiled wood catches a warm light, so a touch is felt
   composite: HEAD + `
-uniform sampler2D uGrain;
+uniform sampler2D uGrain, uShown, uTarget;
 uniform vec3 uBrown, uBrownAlt, uVein, uCream, uCreamAlt;
+uniform float uSheen;
 void main() {
   vec4 g = texture(uGrain, vUv);
   float hL = texture(uGrain, vL).z, hR = texture(uGrain, vR).z;
@@ -155,6 +157,10 @@ void main() {
 
   vec3 N = normalize(vec3((hL - hR) * 1.1, (hB - hT) * 1.1, 1.0));
   col *= 0.95 + 0.08 * max(dot(N, normalize(vec3(-0.35, 0.45, 1.0))), 0.0);
+  float moving = clamp(abs(texture(uTarget, vUv).r - texture(uShown, vUv).r) * uSheen, 0.0, 1.0);
+  moving = moving * moving * (3.0 - 2.0 * moving);
+  float spec = pow(max(dot(N, normalize(vec3(0.2, 0.35, 1.0))), 0.0), 24.0);
+  col = mix(col, col * 1.22 + vec3(0.06, 0.035, 0.0), moving * 0.85) + spec * moving * vec3(0.16, 0.12, 0.07);
   float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
   o = vec4(col + (n - 0.5) / 255.0, 1.0);
 }`,
@@ -268,7 +274,7 @@ class Wood {
     if (!gl) return;
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     if (!w || !h) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5) * this.quality;
+    const dpr = Math.min(window.devicePixelRatio || 1, Wood.COARSE ? 1 : 1.5) * this.quality;   // a fine grain is lost on a phone
     const cw = Math.max(1, Math.round(w * dpr)), ch = Math.max(1, Math.round(h * dpr));
     this.css = [w, h];
     this.aspect = w / h;
@@ -400,17 +406,25 @@ class Wood {
 
     u = this.use('composite', this.grain.texel);
     gl.uniform1i(u.uGrain, this.grain.bind(0));
+    gl.uniform1i(u.uShown, (this.paintable ? this.shown.read : this.blank).bind(1));
+    gl.uniform1i(u.uTarget, (this.paintable ? this.field.read : this.blank).bind(2));
+    gl.uniform1f(u.uSheen, Wood.SHEEN);
     for (const [name, key] of [['uBrown', 'brown'], ['uBrownAlt', 'brownAlt'], ['uVein', 'vein'], ['uCream', 'cream'], ['uCreamAlt', 'creamAlt']]) {
       gl.uniform3fv(u[name], hex(PALETTE[key]));
     }
     this.blit(null);
   }
 
+  // Draws only while something changes: a still board costs nothing, which phones need
   frame(now, dt) {
     this.playGestures(now);
+    if (this.dabs.length) this.settleUntil = now + Wood.FLOW * 7000;   // until the fibres have settled
+    const busy = this.dabs.length || this.strokes.length || this.z !== this.drawnZ || now < (this.settleUntil || 0);
+    if (!busy) return;
     if (this.paintable) this.paint(dt);
     else this.dabs.length = 0;
     this.render();
+    this.drawnZ = this.z;
   }
 
   // Drops resolution if frames are slow
@@ -432,7 +446,7 @@ class Wood {
       const gap = now - last;
       last = now;
       // A long gap is the tab having been hidden, not slow drawing: it must not lower the resolution
-      if (gap < 250) this.adapt(gap); else this.frameTimes = [];
+      if (gap < 250 && now < (this.settleUntil || 0)) this.adapt(gap); else if (gap >= 250) this.frameTimes = [];
       const dt = Math.min(1 / 30, Math.max(1 / 240, gap / 1000));
       this.t += reduce ? 10 : dt;
       this.frame(now, dt);
@@ -445,11 +459,13 @@ class Wood {
 }
 
 Wood.UNIT = 440;        // css px per unit of the board: sets how fine the streaks are
-Wood.BRUSH = 80;        // css px: the reach of the pointer
-Wood.GROWTH = 0.3;      // how much one pass of the pointer changes the grain
+Wood.BRUSH = 105;       // css px: the reach of the pointer
+Wood.GROWTH = 0.8;      // how much one pass of the pointer changes the grain
 Wood.STRETCH = 3.5;     // the brush is this many times longer along the fibres
-Wood.FLOW = 0.35;       // seconds the fibres take to settle into their new shape
+Wood.FLOW = 0.28;
+Wood.SHEEN = 3.0;       // how brightly the wood catches the light where the pointer moved it       // seconds the fibres take to settle into their new shape
 Wood.SCROLL = 0.00022;  // how much scrolling changes the whole board, per px
+Wood.COARSE = matchMedia('(pointer: coarse)').matches;   // a touch screen, usually a phone
 
 window.Wood = Wood;
 window.WOOD_PALETTE = PALETTE;
