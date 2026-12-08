@@ -326,6 +326,7 @@ svg.line .dash { stroke-dasharray: 2 5; }
 
 /* ---------- dark: the room at dusk, the light band ---------- */
 [data-theme="dark"] .finishes { background: none; }
+[data-theme="dark"] .finishes + .install { padding-top: 0; }   /* same background: one gap, not two */
 [data-theme="dark"] .knit-band { background: #ececec; color: #000000; }
 [data-theme="dark"] .agents .eyebrow { color: rgb(0 0 0 / 64%); }
 [data-theme="dark"] .agents .eyebrow span { color: rgb(0 0 0 / 44%); }
