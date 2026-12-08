@@ -35,6 +35,7 @@ const felt = document.getElementById('felt');
 const copy = document.querySelector('.copy');
 const spec = document.getElementById('spec');
 const card = document.getElementById('demo-stage');
+const clipsBar = document.getElementById('clips');
 const hint = document.getElementById('scroll-hint');
 const nav = document.querySelector('.nav');
 const heroWood = new Wood(document.getElementById('wood-hero'), { seed: 0.4 });
@@ -85,6 +86,8 @@ function renderHero(now) {
   card.style.transform = `translate(-50%, -50%) scale(${lerp(0.95, 1, easeOutExpo(c))})`;
   card.style.pointerEvents = c > 0.5 ? 'auto' : 'none';
   stage.dataset.demo = c > 0.5 ? 'on' : '';
+  clipsBar.style.opacity = c.toFixed(3);
+  clipsBar.style.pointerEvents = c > 0.5 ? 'auto' : 'none';
   hint.style.opacity = (show(1.2, 0.8) * (1 - clamp(e * 5))).toFixed(3);
   stage.style.setProperty('--sun', p.toFixed(4));
   nav.classList.toggle('on-wood', e > 0.9 && p < 0.999);
@@ -373,31 +376,47 @@ document.querySelectorAll('[data-copy]').forEach((btn) => {
   });
 });
 
-/* ---------------- On the wood: two recordings of one session, kept in step ---------------- */
+/* ---------------- On the wood: two recordings of one session, in three clips ---------------- */
 {
   const phone = document.getElementById('demo-phone');
   const herdr = document.getElementById('demo-herdr');
   const title = document.getElementById('demo-term-title');
-  if (phone && herdr && !reduceMotion) {
-    const both = [phone, herdr];
-    let playing = false;
-    // They play once the wood has filled the screen, and stop when it leaves
-    const tick = () => {
-      const want = stage.dataset.demo === 'on' && hero.getBoundingClientRect().bottom > innerHeight * 0.3;
-      if (want !== playing) {
-        playing = want;
-        for (const v of both) {
-          if (want) { if (v.preload === 'none') v.preload = 'auto'; v.play().catch(() => {}); } else v.pause();
-        }
+  const tabs = [...clipsBar.querySelectorAll('button')];
+  const clips = tabs.map((b) => [Number(b.dataset.from), Number(b.dataset.to)]);
+  const both = [phone, herdr];
+  let current = 0, playing = false;
+  const pick = (i) => {
+    current = i;
+    tabs.forEach((b, k) => { b.classList.toggle('on', k === i); b.setAttribute('aria-selected', k === i); });
+    for (const v of both) v.currentTime = clips[i][0] + 0.01;
+  };
+  tabs.forEach((b, i) => b.addEventListener('click', () => { pick(i); if (playing) for (const v of both) v.play().catch(() => {}); }));
+  pick(0);
+  // They play once the wood has filled the screen, and stop when it leaves
+  const tick = () => {
+    const want = !reduceMotion && stage.dataset.demo === 'on' && hero.getBoundingClientRect().bottom > innerHeight * 0.3;
+    if (want !== playing) {
+      playing = want;
+      for (const v of both) {
+        if (want) { if (v.preload === 'none') v.preload = 'auto'; v.play().catch(() => {}); } else v.pause();
       }
-      requestAnimationFrame(tick);
-    };
+    }
     requestAnimationFrame(tick);
-    phone.loop = herdr.loop = true;
-    phone.addEventListener('timeupdate', () => {
-      const t = phone.currentTime;
-      if (Math.abs(herdr.currentTime - t) > 0.2 && !herdr.seeking) herdr.currentTime = t;
-      title.textContent = t < 31.8 ? 'herdr · company-backend' : 'herdr · company-frontend';
-    });
-  }
+  };
+  requestAnimationFrame(tick);
+  phone.addEventListener('timeupdate', () => {
+    const t = phone.currentTime, [from, to] = clips[current];
+    if (t >= to - 0.05 || phone.ended) { pick((current + 1) % clips.length); return; }
+    if (Math.abs(herdr.currentTime - t) > 0.2 && !herdr.seeking) herdr.currentTime = t;
+    tabs[current].style.setProperty('--p', Math.max(0, Math.min(1, (t - from) / (to - from))).toFixed(3));
+    tabs.forEach((b, k) => { if (k !== current) b.style.setProperty('--p', 0); });
+    title.textContent = t < 31.8 ? 'herdr · company-backend' : 'herdr · company-frontend';
+  });
+  phone.addEventListener('ended', () => pick(0) || (playing && both.forEach((v) => v.play().catch(() => {}))));
 }
+
+// "See it" goes to the moment the wood has filled the screen
+document.querySelectorAll('a[href="#watch"]').forEach((a) => a.addEventListener('click', (e) => {
+  e.preventDefault();
+  scrollTo({ top: hero.offsetTop + (hero.offsetHeight - innerHeight) * 0.75, behavior: reduceMotion ? 'auto' : 'smooth' });
+}));
