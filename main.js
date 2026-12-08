@@ -247,6 +247,7 @@ if (knit) {
   const trail = [];
   const RUFFLE_RADIUS = 46, RUFFLE_LIFE = 900;
   let shiftCss = 0;
+  let glide = null;                               // the sideways drift, eased towards the scroll
 
   const ruffle = (g, dpr, now) => {
     while (trail.length && now - trail[0].t > RUFFLE_LIFE) trail.shift();
@@ -256,6 +257,8 @@ if (knit) {
     let x0 = Infinity, x1 = -Infinity;
     for (const p of trail) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); }
     x0 -= RUFFLE_RADIUS + STITCH_W; x1 += RUFFLE_RADIUS + STITCH_W;
+    // On whole device pixels: a clip edge between two pixels would leave a faint seam
+    x0 = Math.floor(x0 * dpr) / dpr; x1 = Math.ceil(x1 * dpr) / dpr;
     const c0 = Math.floor((x0 + shiftCss) / STITCH_W) - 1, c1 = Math.ceil((x1 + shiftCss) / STITCH_W) + 1;
     g.save();
     g.scale(dpr, dpr);
@@ -292,12 +295,18 @@ if (knit) {
     knit.style.height = `${tile.h}px`;
     if (knit.width !== Math.round(w * dpr)) { knit.width = Math.round(w * dpr); knit.height = Math.round(tile.h * dpr); }
     const g = knit.getContext('2d');
-    // The knitting moves sideways with the scroll, slowly
-    shiftCss = reduceMotion ? 0 : (scrollY * 0.25) % tile.w;
+    // The knitting moves sideways with the scroll, slowly, and eases into place, so a mouse
+    // wheel that scrolls in steps does not make it jump
+    const target = reduceMotion ? 0 : scrollY * 0.25;
+    if (glide === null || Math.abs(target - glide) > tile.w * 4) glide = target;
+    glide += (target - glide) * 0.18;
+    const moving = Math.abs(target - glide) > 0.05;
+    if (!moving) glide = target;
+    shiftCss = ((glide % tile.w) + tile.w) % tile.w;
     const shift = Math.round(shiftCss * dpr);
     for (let x = -shift; x < knit.width; x += tile.canvas.width) g.drawImage(tile.canvas, x, 0);
     shiftCss = shift / dpr;
-    if (ruffle(g, dpr, now)) queue();
+    if (ruffle(g, dpr, now) || moving) queue();
   };
   const queue = () => { if (!queued) { queued = true; requestAnimationFrame(draw); } };
   let visible = false;
